@@ -1,0 +1,27 @@
+name: Test Mac
+
+# Apart from the other tests because Mac minutes cost ten times as much, so this runs only when
+# something the Mac app is made of has changed.
+on:
+  push:
+    branches: ["**"]
+    paths: [core/**, macos/**, Cargo.*, .github/workflows/test-mac.yml]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release -p vkey-core
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+      - run: macos/test.sh

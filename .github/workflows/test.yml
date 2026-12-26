@@ -1,0 +1,23 @@
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The logic of the Windows app needs no Windows to be tested.
+  core-and-windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test -p vkey-core
+      - run: windows/test.sh
