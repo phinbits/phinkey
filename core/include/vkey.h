@@ -1,0 +1,79 @@
+// The typing core's C interface.
+//
+// A handle is not thread-safe: hold one lock around every call. Strings are UTF-8. Free every
+// returned char* with vk_free. A returned char* that reports an error is NULL on success.
+#ifndef VKEY_H
+#define VKEY_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct vk_handle vk_handle;
+
+enum { VK_KIND_CHAR = 0, VK_KIND_BACKSPACE = 1, VK_KIND_JUMP = 2 };
+
+// VK_HELD_CMD is Command on macOS and the Windows key on Windows.
+enum { VK_HELD_CTRL = 1, VK_HELD_ALT = 2, VK_HELD_SHIFT = 4, VK_HELD_CMD = 8 };
+
+enum { VK_WRITE_BACKSPACE = 0, VK_WRITE_GUARD = 1, VK_WRITE_SELECT = 2 };
+
+typedef struct {
+  const uint16_t *text;  // UTF-16, valid until the next vk_key or vk_modifiers
+  uint32_t text_len;
+  uint32_t backspaces;   // characters to remove before writing text
+  bool has_edit;
+  bool consumed;         // swallow the key; when false it still goes to the app, after the edit
+  bool switched;         // the language changed: redraw the icon
+} vk_result;
+
+typedef struct {
+  uint32_t method;       // VK_WRITE_*
+  uint32_t delay_ms;     // pause between simulated keys, 0 for none
+} vk_output_rule;
+
+// Opens the settings file, or starts from the defaults when there is none. If the file can't be
+// read it is renamed to "<path>.broken<n>" and *problem says why.
+vk_handle *vk_open(const char *path, char **problem);
+void vk_close(vk_handle *handle);
+void vk_free(char *string);
+
+// Call for every key press the app would get. ch is the Unicode character the key types with only
+// Shift and Caps Lock applied ('\r' for Enter, '\t' for Tab, 0x1B for Escape). Arrows, Home, Delete and other keys
+// that type nothing are VK_KIND_JUMP.
+vk_result vk_key(vk_handle *handle, uint32_t kind, uint32_t ch, uint32_t mods);
+
+// Call on every modifier change: letting go of one may switch the language or change the word.
+vk_result vk_modifiers(vk_handle *handle, uint32_t mods);
+
+// The caret may have moved: a mouse click, a paste, waking up.
+void vk_jump(vk_handle *handle);
+
+// The app in front changed. Returns true when that changed the language.
+bool vk_app(vk_handle *handle, const char *id, bool is_browser);
+vk_output_rule vk_output(const vk_handle *handle);
+
+bool vk_vietnamese(const vk_handle *handle);
+void vk_set_vietnamese(vk_handle *handle, bool vietnamese);
+
+// Settings are read and written as JSON. A path is a JSON array: ["icon","vietnamese","value"].
+// An empty path gets or replaces everything. Setting null removes an app or a macro.
+char *vk_get(const vk_handle *handle, const char *path);
+char *vk_set(vk_handle *handle, const char *path, const char *value);
+
+// Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
+uint32_t vk_import_macros(vk_handle *handle, const char *content);
+
+// Saving takes two steps so that no key waits for the disk: take the text under the lock, then
+// write it without the lock. vk_take_unsaved returns NULL when nothing changed since the last call.
+char *vk_take_unsaved(vk_handle *handle);
+char *vk_write(const char *path, const char *content);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

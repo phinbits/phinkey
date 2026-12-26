@@ -1,0 +1,240 @@
+#include "app.h"
+
+#include "autostart.h"
+#include "dialogs.h"
+#include "injector.h"
+#include "process_info.h"
+#include "settings_model.h"
+#include "strings.h"
+
+#include <wtsapi32.h>
+
+namespace vkey {
+namespace {
+
+// Posted by the other threads. kTrayMessage and kShowSettingsMessage come before these.
+constexpr UINT kStateChanged = WM_APP + 3;
+constexpr UINT kInputRefused = WM_APP + 4;
+constexpr UINT kHookLost = WM_APP + 5;
+constexpr UINT kLanguageSwitched = WM_APP + 6;
+
+constexpr UINT_PTR kSaveTimer = 1;
+constexpr UINT kSaveAfterMs = 3000;
+constexpr UINT kSaveRetryMs = 30000;
+
+std::wstring other_keyboard() {
+  for (const std::wstring &name : running_programs()) {
+    if (name.starts_with(L"unikey")) return L"UniKey";
+    if (name.starts_with(L"evkey")) return L"EVKey";
+  }
+  return {};
+}
+
+}  // namespace
+
+App::App(const std::wstring &settings_path)
+    : core_(narrow(settings_path), problem_),
+      file_(narrow(settings_path)),
+      log_(log_path(settings_path)),
+      icons_(core_),
+      queue_({[this](auto events) { send(events); }, [](uint32_t ms) { Sleep(ms); },
+              front_window}),
+      foreground_(core_, log_, [this] { PostMessageW(window_, kStateChanged, 0, 0); }),
+      keyboard_({[this] { return foreground_.blocked(); },
+                 [this] { PostMessageW(window_, kLanguageSwitched, 0, 0); },
+                 [this](uint32_t backspaces, size_t units) {
+                   log_.write("edit -" + std::to_string(backspaces) + " +" + std::to_string(units));
+                 }}),
+      router_(core_, queue_, keyboard_),
+      hooks_(router_, {[this] { foreground_.recheck(); },
+                       [this](DWORD error) {
+                         log_.write("hook lost, error " + std::to_string(error));
+                         PostMessageW(window_, kHookLost, error, 0);
+                       },
+                       [this] { log_.write("hook renewed"); }}),
+      settings_({core_, [this] { settings_changed(); }, settings_path,
+                 [this](bool recording) { router_.set_paused(recording); }}) {
+  log_.enable(read_flag(core_, "debug_log"));
+  log_.write("start");
+}
+
+void App::send(std::span<const KeyEvent> events) {
+  if (inject(events)) return;
+  core_.jump();
+  PostMessageW(window_, kInputRefused, 0, 0);
+}
+
+int App::run() {
+  create_window();
+  if (!window_) {
+    show_problem(nullptr, error_text(GetLastError()));
+    return 1;
+  }
+  start();
+  MSG message;
+  while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+    if (settings_.takes(message)) continue;
+    TranslateMessage(&message);
+    DispatchMessageW(&message);
+  }
+  // The tray is gone, so a failure here needs a window of its own.
+  const std::string problem = file_.save(core_);
+  if (!problem.empty()) show_problem(nullptr, fill(S_SAVE_FAILED, widen(problem)));
+  return static_cast<int>(message.wParam);
+}
+
+void App::create_window() {
+  WNDCLASSEXW type{};
+  type.cbSize = sizeof type;
+  type.lpfnWndProc = on_message;
+  type.hInstance = GetModuleHandleW(nullptr);
+  type.lpszClassName = kMainWindowClass;
+  RegisterClassExW(&type);
+  // A real window that is never shown: message-only windows don't hear about sleep or the taskbar.
+  window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMainWindowClass, S_APP, WS_POPUP, 0, 0, 0, 0,
+                            nullptr, nullptr, type.hInstance, this);
+  if (!window_) return;
+  taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
+  // Without this, Explorer and a second copy can't reach us while we run as administrator.
+  for (const UINT message : {taskbar_created_, kTrayMessage, kShowSettingsMessage}) {
+    ChangeWindowMessageFilterEx(window_, message, MSGFLT_ALLOW, nullptr);
+  }
+  WTSRegisterSessionNotification(window_, NOTIFY_FOR_THIS_SESSION);
+}
+
+void App::start() {
+  tray_ = std::make_unique<TrayIcon>(window_);
+  refresh_tray();
+  if (const std::wstring problem = foreground_.start(); !problem.empty()) {
+    show_problem(nullptr, fill(S_WATCH_FAILED, problem));
+  }
+  if (const std::wstring problem = hooks_.start(); !problem.empty()) {
+    show_problem(nullptr, fill(S_HOOK_FAILED, problem));
+  }
+  // Shown once typing works, because it waits for the user.
+  if (!problem_.empty()) show_problem(nullptr, fill(S_SETTINGS_BROKEN, widen(problem_)));
+  // The messages above let Quit be chosen.
+  if (!tray_) return;
+  if (read_flag(core_, "start_at_login")) {
+    // The program may have moved since this was set.
+    if (const std::wstring problem = set_autostart(true); !problem.empty()) tray_->notify(problem);
+  }
+  if (const std::wstring other = other_keyboard(); !other.empty()) {
+    tray_->notify(fill(S_OTHER_KEYBOARD, other));
+  }
+}
+
+LRESULT CALLBACK App::on_message(HWND window, UINT message, WPARAM wide, LPARAM data) {
+  if (message == WM_NCCREATE) {
+    const auto *create = reinterpret_cast<const CREATESTRUCTW *>(data);
+    SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+  }
+  auto *app = reinterpret_cast<App *>(GetWindowLongPtrW(window, GWLP_USERDATA));
+  // Messages that come while the window is being created find an app that isn't ready.
+  if (!app || !app->window_) return DefWindowProcW(window, message, wide, data);
+  return app->handle(message, wide, data);
+}
+
+LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
+  if (message == taskbar_created_) {
+    on_taskbar_created();
+    return 0;
+  }
+  switch (message) {
+    case kTrayMessage:
+      on_tray(wide, data);
+      return 0;
+    case kShowSettingsMessage:
+      settings_.show();
+      return 0;
+    case kStateChanged:
+      state_changed();
+      return 0;
+    case kLanguageSwitched:
+      language_switched();
+      return 0;
+    case kInputRefused:
+      tray_->notify(S_INPUT_REFUSED);
+      return 0;
+    case kHookLost:
+      tray_->notify(fill(S_HOOK_FAILED, error_text(static_cast<DWORD>(wide))));
+      return 0;
+    case WM_TIMER:
+      on_timer(wide);
+      return 0;
+    case WM_SETTINGCHANGE:
+    case WM_DISPLAYCHANGE:
+    case WM_DPICHANGED:
+    case WM_THEMECHANGED:
+      icons_.follow_taskbar();
+      refresh_tray();
+      return 0;
+    case WM_POWERBROADCAST:
+      if (wide == PBT_APMRESUMEAUTOMATIC) on_session_change();
+      return TRUE;
+    case WM_WTSSESSION_CHANGE:
+      if (wide == WTS_SESSION_UNLOCK || wide == WTS_CONSOLE_CONNECT || wide == WTS_REMOTE_CONNECT) {
+        on_session_change();
+      }
+      return 0;
+    case WM_ENDSESSION:
+      if (wide) save();
+      return 0;
+    case WM_DESTROY:
+      close();
+      return 0;
+    default:
+      return DefWindowProcW(window_, message, wide, data);
+  }
+}
+
+void App::close() {
+  WTSUnRegisterSessionNotification(window_);
+  tray_.reset();
+  PostQuitMessage(0);
+}
+
+void App::on_taskbar_created() {
+  tray_->forget();
+  icons_.follow_taskbar();
+  refresh_tray();
+}
+
+void App::on_session_change() {
+  hooks_.reinstall();
+  foreground_.recheck();
+}
+
+void App::on_timer(WPARAM timer) {
+  KillTimer(window_, timer);
+  if (timer == kSaveTimer) save();
+  if (timer == kTrayTimer) refresh_tray();
+}
+
+void App::settings_changed() {
+  log_.enable(read_flag(core_, "debug_log"));
+  icons_.follow_taskbar();
+  state_changed();
+}
+
+// Only for a switch by the user: changing apps makes no sound.
+void App::language_switched() {
+  log_.write(core_.vietnamese() ? "switched to vietnamese" : "switched to english");
+  state_changed();
+  if (read_flag(core_, "switch_sound")) MessageBeep(core_.vietnamese() ? MB_OK : MB_ICONASTERISK);
+}
+
+void App::state_changed() {
+  refresh_tray();
+  SetTimer(window_, kSaveTimer, kSaveAfterMs, nullptr);
+}
+
+void App::save() {
+  const std::string problem = file_.save(core_);
+  if (!problem.empty()) SetTimer(window_, kSaveTimer, kSaveRetryMs, nullptr);
+  if (problem == reported_save_problem_) return;
+  reported_save_problem_ = problem;
+  if (!problem.empty()) tray_->notify(fill(S_SAVE_FAILED, widen(problem)));
+}
+
+}  // namespace vkey

@@ -1,0 +1,145 @@
+import AppKit
+
+/// Draws the menu bar icon.
+enum IconRenderer {
+    private static let height: CGFloat = 18
+    private static let boxHeight: CGFloat = 16
+    private static let padding: CGFloat = 4
+    /// A long text or a wide picture must not push the other icons off the menu bar.
+    private static let maxWidth: CGFloat = 72
+
+    static let warning: NSImage = {
+        let image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "\(appName) chưa gõ được")!
+        image.isTemplate = true
+        return image
+    }()
+
+    static func image(_ style: IconStyle) -> NSImage {
+        let foreground = color(style.foreground)
+        let fill = color(style.background)
+        let cutsOut = style.background == IconStyle.automatic && !hasOwnColours(style)
+        let tint = foreground ?? fill.map(contrast) ?? .black
+        let content = content(style, tint: tint)
+        let shrink = min(1, maxWidth / max(content.size.width, 1))
+        let size = NSSize(width: content.size.width * shrink, height: content.size.height * shrink)
+        let width = max(height, ceil(size.width) + (style.shape == .none ? 0 : padding * 2))
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { bounds in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            drawBox(style, in: bounds, fill: cutsOut ? tint : fill, line: tint)
+            // An automatic badge is one colour, so its letter is a hole that shows the menu bar.
+            if cutsOut { context.setBlendMode(.destinationOut) }
+            let origin = NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            content.draw(in: NSRect(origin: origin, size: size))
+            context.endTransparencyLayer()
+            context.endTransparencyLayer()
+            return true
+        }
+        // A template image is recoloured by macOS to suit the menu bar. Any chosen colour rules that out.
+        image.isTemplate = foreground == nil && fill == nil && !hasOwnColours(style)
+        image.accessibilityDescription = style.value
+        return image
+    }
+
+    private static func drawBox(_ style: IconStyle, in bounds: NSRect, fill: NSColor?, line: NSColor) {
+        let lineWidth: CGFloat = style.outline ? 1.5 : 0
+        let margin = (height - boxHeight) / 2
+        let box = bounds.insetBy(dx: lineWidth / 2, dy: margin + lineWidth / 2)
+        let path = NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4)
+        if let fill {
+            fill.setFill()
+            path.fill()
+        }
+        if style.outline {
+            line.setStroke()
+            path.lineWidth = lineWidth
+            path.stroke()
+        }
+    }
+
+    private static func hasOwnColours(_ style: IconStyle) -> Bool {
+        style.kind == "image" || style.kind == "text" && isEmoji(style.value)
+    }
+
+    private static func isEmoji(_ text: String) -> Bool {
+        text.unicodeScalars.contains { $0.properties.isEmojiPresentation }
+    }
+
+    private static func content(_ style: IconStyle, tint: NSColor) -> NSImage {
+        let isBoxed = style.shape != .none
+        switch style.kind {
+        case "image":
+            guard let image = NSImage(contentsOfFile: style.value), image.size.height > 0 else { break }
+            let tall = isBoxed ? boxHeight - 4 : boxHeight
+            image.size = NSSize(width: image.size.width * tall / image.size.height, height: tall)
+            return image
+        case "symbol":
+            let configuration = NSImage.SymbolConfiguration(pointSize: isBoxed ? 11 : 16, weight: .medium)
+            guard let image = NSImage(systemSymbolName: style.value, accessibilityDescription: nil) else { break }
+            return tinted(image.withSymbolConfiguration(configuration) ?? image, tint)
+        default:
+            return text(style.value, tint, tall: isBoxed ? 10 : boxHeight)
+        }
+        // A missing file or an unknown symbol name still has to leave something to click.
+        return text("?", tint, tall: 10)
+    }
+
+    /// Colours what is drawn and leaves the holes open, such as the letter in `v.square.fill`.
+    private static func tinted(_ image: NSImage, _ tint: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { bounds in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            image.draw(in: bounds)
+            tint.set()
+            bounds.fill(using: .sourceAtop)
+            context.endTransparencyLayer()
+            return true
+        }
+    }
+
+    /// Capital letters come out `tall` points high, and smaller only when marks or tails would not fit.
+    /// The image is as large as the letters themselves, so that centring it centres them.
+    private static func text(_ value: String, _ tint: NSColor, tall: CGFloat) -> NSImage {
+        let value = value.isEmpty ? "?" : value
+        let size = isEmoji(value) ? tall : tall / font(100).capHeight * 100
+        var (line, letters) = measure(value, tint, size)
+        if letters.height > height { (line, letters) = measure(value, tint, size * height / letters.height) }
+        return NSImage(size: letters.size, flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.textPosition = CGPoint(x: -letters.minX, y: -letters.minY)
+            CTLineDraw(line, context)
+            return true
+        }
+    }
+
+    private static func font(_ size: CGFloat) -> NSFont { .systemFont(ofSize: size, weight: .heavy) }
+
+    private static func measure(_ value: String, _ tint: NSColor, _ size: CGFloat) -> (CTLine, CGRect) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font(size), .foregroundColor: tint,
+        ]
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: value, attributes: attributes))
+        let letters = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        // An emoji has no outline to measure.
+        return (line, letters.isEmpty ? CTLineGetBoundsWithOptions(line, []) : letters)
+    }
+
+    /// Reads `#RRGGBB`.
+    static func color(_ hex: String) -> NSColor? {
+        guard hex.hasPrefix("#"), hex.count == 7, let value = Int(hex.dropFirst(), radix: 16) else { return nil }
+        let part = { (shift: Int) in CGFloat((value >> shift) & 0xFF) / 255 }
+        return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
+    }
+
+    static func hex(_ color: NSColor) -> String {
+        guard let color = color.usingColorSpace(.sRGB) else { return "" }
+        let part = { (value: CGFloat) in Int((value * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", part(color.redComponent), part(color.greenComponent), part(color.blueComponent))
+    }
+
+    private static func contrast(to color: NSColor) -> NSColor {
+        let luminance = 0.299 * color.redComponent + 0.587 * color.greenComponent + 0.114 * color.blueComponent
+        return luminance > 0.6 ? .black : .white
+    }
+}
