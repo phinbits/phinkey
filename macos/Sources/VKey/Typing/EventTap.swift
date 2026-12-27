@@ -12,8 +12,8 @@ final class EventTap: @unchecked Sendable {
     private let onSwitch: (_ byUser: Bool) -> Void
     /// The main thread starts and stops the tap while the tap's own thread uses it.
     private let running = OSAllocatedUnfairLock<(port: CFMachPort, loop: CFRunLoop)?>(uncheckedState: nil)
-    /// Keys whose press the app didn't get, and whether we send it later. Only the tap's thread uses it.
-    private var swallowed: [Int64: Bool] = [:]
+    /// Only the tap's thread uses it.
+    private var ledger = KeyLedger()
     /// The key of the last shortcut. Its repeats while held must neither fire again nor reach the app.
     private var shortcutKey: Int64?
     /// While a shortcut is being recorded, keys only pass through. It ends by itself in case the settings
@@ -42,7 +42,7 @@ final class EventTap: @unchecked Sendable {
         let source = CFMachPortCreateRunLoopSource(nil, port, 0)
         let ready = DispatchSemaphore(value: 0)
         let thread = Thread { [self] in
-            swallowed = [:]
+            ledger = KeyLedger()
             let loop = CFRunLoopGetCurrent()!
             CFRunLoopAddSource(loop, source, .commonModes)
             running.withLockUnchecked { $0 = (port, loop) }
@@ -97,7 +97,11 @@ final class EventTap: @unchecked Sendable {
         if type != .keyUp, pausedUntil.withLock({ $0 }) > .now() {
             core.jump()
             // Still held when recording ends, it must not fire the shortcut it just became.
-            if type == .keyDown { shortcutKey = event.getIntegerValueField(.keyboardEventKeycode) }
+            if type == .keyDown {
+                let code = event.getIntegerValueField(.keyboardEventKeycode)
+                shortcutKey = code
+                ledger.delivered(code)
+            }
             return pass
         }
         if type == .flagsChanged {
@@ -115,11 +119,13 @@ final class EventTap: @unchecked Sendable {
     /// Returns whether the app still gets the event.
     private func keyDown(_ proxy: CGEventTapProxy, _ event: CGEvent) -> Bool {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
-        if code == shortcutKey, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return false }
+        let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        if code == shortcutKey, isRepeat { return false }
         shortcutKey = nil
-        swallowed[code] = nil
+        ledger.pressed(code, isRepeat: isRepeat)
         guard !layout.isInputMethod else {
             core.jump()
+            ledger.delivered(code)
             return true
         }
         if apps.follow(event) { onSwitch(false) }
@@ -128,9 +134,12 @@ final class EventTap: @unchecked Sendable {
         if result.switched { onSwitch(true) }
         if result.consumed, press.isCommand { shortcutKey = code }
         let isPaced = write(result.edit, proxy, then: result.consumed ? nil : event)
-        guard result.consumed || isPaced else { return true }
-        swallowed[code] = !result.consumed
-        return false
+        if result.consumed {
+            ledger.swallowed(code)
+            return false
+        }
+        ledger.delivered(code, later: isPaced)
+        return !isPaced
     }
 
     /// Returns whether the app gets its keys with pauses. Then `event` is sent after the edit.
@@ -147,8 +156,8 @@ final class EventTap: @unchecked Sendable {
 
     private func keyUp(_ event: CGEvent) -> Bool {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
-        guard let isSentLater = swallowed.removeValue(forKey: code) else { return true }
-        if isSentLater { writer.writePaced(nil, rule: core.outputRule, then: event.copy()) }
-        return false
+        let release = ledger.released(code)
+        if release == .sendLater { writer.writePaced(nil, rule: core.outputRule, then: event.copy()) }
+        return release == .pass
     }
 }

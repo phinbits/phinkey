@@ -123,7 +123,7 @@ impl Word {
         let Some(Action::Horned(base)) = action.filter(|_| rules.telex_brackets) else {
             return false;
         };
-        let repeats = self.letters.last().is_some_and(|l| l.typed_by == Some(key));
+        let repeats = self.ends_in_bracket(key);
         repeats || (!self.literal && self.can_end_in(base, rules))
     }
 
@@ -309,12 +309,14 @@ impl Word {
         let Some(target) = nucleus.clone().rev().find(|&i| fits(i)) else {
             return false;
         };
-        // `ươ` becomes `uô`: the horn on the `u` only belongs to the pair.
+        // `ươ` and `ưo` become `uô`: the horn on the `u` only belongs to the pair.
         if mark == Mark::Circumflex
-            && self.letters[target].mark == Mark::Horn
+            && self.letters[target].base == 'o'
             && target > shape.vowels
+            && self.letters[target - 1].mark == Mark::Horn
         {
             self.letters[target - 1].mark = Mark::None;
+            self.letters[target - 1].typed_by = None;
         }
         self.toggle(&[target], mark, key)
     }
@@ -365,11 +367,18 @@ impl Word {
     }
 
     fn horned(&mut self, base: char, key: char) -> bool {
-        if self.letters.last().is_some_and(|l| l.typed_by == Some(key)) {
+        if self.ends_in_bracket(key) {
             self.letters.pop();
             return self.undo(key);
         }
         self.push_horned(base, key)
+    }
+
+    /// Whether this bracket typed the last letter, with or without Shift: the first letter of a
+    /// sentence gets the Shift from us.
+    fn ends_in_bracket(&self, key: char) -> bool {
+        let typed = self.letters.last().and_then(|l| l.typed_by);
+        typed.is_some_and(|typed| Method::Telex.action(typed) == Method::Telex.action(key))
     }
 
     fn push_horned(&mut self, base: char, key: char) -> bool {
