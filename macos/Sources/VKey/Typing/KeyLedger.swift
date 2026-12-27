@@ -1,0 +1,28 @@
+/// Remembers what became of each press, so that a key the app saw go down is always seen to go up.
+struct KeyLedger {
+    enum Release {
+        case pass
+        /// The press was sent after an edit, so the release has to wait its turn as well.
+        case sendLater
+        case drop
+    }
+
+    private var releases: [Int64: Release] = [:]
+
+    mutating func pressed(_ code: Int64, isRepeat: Bool) {
+        if !isRepeat { releases[code] = nil }
+    }
+
+    mutating func delivered(_ code: Int64, later: Bool = false) {
+        releases[code] = later ? .sendLater : .pass
+    }
+
+    /// A repeat can be swallowed after the app got the press itself, and then the release is still due.
+    mutating func swallowed(_ code: Int64) {
+        if releases[code] == nil { releases[code] = .drop }
+    }
+
+    mutating func released(_ code: Int64) -> Release {
+        releases.removeValue(forKey: code) ?? .pass
+    }
+}

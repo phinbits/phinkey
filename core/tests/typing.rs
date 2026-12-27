@@ -66,11 +66,18 @@ fn the_same_key_again_undoes_and_another_replaces() {
             ("a10", "a"),
             ("a68", "ă"),
             ("uo76", "uô"),
+            ("mu7o6n", "muôn"),
         ],
     );
     check(
         Field::telex,
-        &[("gooogle", "google"), ("ww", "w"), ("asz", "a")],
+        &[
+            ("gooogle", "google"),
+            ("ww", "w"),
+            ("asz", "a"),
+            ("muwoon", "muôn"),
+            ("twono<<w", "tư"),
+        ],
     );
 }
 
@@ -190,6 +197,10 @@ fn telex_shorthand_for_horned_letters() {
         ],
     );
     check(Field::telex, &[("t][", "t][")]);
+    check(
+        || Field::telex().with(&["telex_brackets", "auto_capital"]),
+        &[("a. [", "a. Ơ"), ("a. [[", "a. ["), ("a. ]]", "a. ]")],
+    );
     let mut field = brackets();
     field.core.set(&["telex_w"], json!(false)).unwrap();
     assert_eq!(field.type_keys("w tw tuw"), "w tw tư");
@@ -338,6 +349,38 @@ fn english_changes_nothing_when_macros_are_off() {
     field.core.set_vietnamese(true);
     field.core.set(&["macros_enabled"], json!(false)).unwrap();
     assert_eq!(field.type_keys("tks "), "d9 tks tks ");
+}
+
+#[test]
+fn a_word_too_long_to_be_vietnamese_stays_as_typed() {
+    let long = "x".repeat(48);
+    let same = |keys: &str| (format!("{long}{keys}"), format!("{long}{keys}"));
+    let cases = [
+        same("a1 "),
+        same("d9tks "),
+        (format!("{long}ab<<<a1"), format!("{}a1", &long[1..])),
+        (
+            format!("{long}a1. viet65 tks "),
+            format!("{long}a1. việt thanks "),
+        ),
+    ];
+    for (keys, want) in cases {
+        let mut field = Field::with_macros(&[("tks", "thanks")]);
+        assert_eq!(field.type_keys(&keys), want);
+    }
+    let mut field = Field::vni();
+    field.type_keys(&format!("{long}d"));
+    field.core.set_vietnamese(true);
+    field.shown.clear();
+    assert_eq!(field.type_keys("a1"), "á", "a jump ends the long word");
+
+    // The switch shortcut in the middle of the word.
+    let mut field = Field::vni();
+    field.type_keys(&format!("{long}d"));
+    for mods in [CTRL, CTRL | SHIFT, CTRL, 0, CTRL, CTRL | SHIFT, CTRL, 0] {
+        field.hold(mods);
+    }
+    assert_eq!(field.type_keys("a1"), format!("{long}da1"));
 }
 
 /// Old words are dropped as typing goes on; the latest ones must still work.

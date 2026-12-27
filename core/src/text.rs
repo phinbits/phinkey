@@ -16,6 +16,7 @@ pub struct Ending<'a> {
 }
 
 const MAX_PIECES: usize = 64;
+/// Later letters of a longer word are only counted, so that a key held down costs nothing.
 const MAX_WORD: usize = 48;
 
 /// Replace the last `backspaces` characters with `text`.
@@ -80,6 +81,8 @@ pub struct Typing {
     word: Word,
     /// The current word as the app shows it.
     shown: String,
+    /// Letters after the first `MAX_WORD` of the current word.
+    beyond: usize,
     sentence: Sentence,
     /// The current word got its capital from us, so a macro is looked up without it too.
     capitalised: bool,
@@ -96,6 +99,9 @@ impl Typing {
             return self.insert_letter(ch, rules);
         }
         let sentence = self.sentence.after(ch, self.last_break());
+        if self.beyond > 0 {
+            self.reset();
+        }
         let expanded = ending.macros.and_then(|table| self.expand(ch, table));
         let edit = match expanded {
             Some(_) => {
@@ -139,6 +145,10 @@ impl Typing {
     /// Types the current word again under other rules, after the language changed. Earlier words
     /// are forgotten.
     pub fn retype(&mut self, rules: &Rules) -> Option<Edit> {
+        if self.beyond > 0 {
+            self.past.clear();
+            return None;
+        }
         // Who typed `gooogle` for `google` wants `google`.
         let keys = match self.word.is_literal() {
             true => &self.shown,
@@ -201,7 +211,7 @@ impl Typing {
     }
 
     fn is_changed(&self) -> bool {
-        self.shown != self.word.keys()
+        self.beyond == 0 && self.shown != self.word.keys()
     }
 
     fn show_keys(&mut self) -> Edit {
@@ -212,7 +222,8 @@ impl Typing {
 
     fn insert_letter(&mut self, ch: char, rules: &Rules) -> Option<Edit> {
         if self.word.len() >= MAX_WORD {
-            self.reset();
+            self.beyond += 1;
+            return None;
         }
         let typed = ch;
         let ch = if self.word.is_empty() && self.is_capital_due(rules) {
@@ -238,6 +249,10 @@ impl Typing {
     pub fn backspace(&mut self, rules: &Rules) {
         // Whoever deletes our capital wants a small letter.
         self.sentence = Sentence::Within;
+        if self.beyond > 0 {
+            self.beyond -= 1;
+            return;
+        }
         if !self.word.is_empty() {
             self.shown.pop();
             let keeps_tone = self.shown.chars().any(chars::has_tone);

@@ -76,7 +76,9 @@ INT_PTR SettingsWindow::handle(UINT message, WPARAM wide, LPARAM data) {
       return FALSE;
     case WM_COMMAND:
       if (LOWORD(wide) == IDOK && page_) page_->confirm();
-      if (LOWORD(wide) == IDCANCEL) close();
+      // The taskbar can close the window while a dialog of the page is open, and the page is still
+      // running the command that opened it.
+      if (LOWORD(wide) == IDCANCEL && IsWindowEnabled(window_)) close();
       return TRUE;
     default:
       return FALSE;
