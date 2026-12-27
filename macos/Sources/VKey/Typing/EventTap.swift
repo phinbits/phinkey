@@ -97,7 +97,11 @@ final class EventTap: @unchecked Sendable {
         if type != .keyUp, pausedUntil.withLock({ $0 }) > .now() {
             core.jump()
             // Still held when recording ends, it must not fire the shortcut it just became.
-            if type == .keyDown { shortcutKey = event.getIntegerValueField(.keyboardEventKeycode) }
+            if type == .keyDown {
+                let code = event.getIntegerValueField(.keyboardEventKeycode)
+                shortcutKey = code
+                ledger.delivered(code)
+            }
             return pass
         }
         if type == .flagsChanged {

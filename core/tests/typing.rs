@@ -374,6 +374,13 @@ fn a_word_too_long_to_be_vietnamese_stays_as_typed() {
     field.shown.clear();
     assert_eq!(field.type_keys("a1"), "á", "a jump ends the long word");
 
+    let keys = format!("a1{}yz~", &long[1..]);
+    let mut field = undoing("esc");
+    field.core.set(&["spell_check"], json!(false)).unwrap();
+    let before = field.type_keys(&keys[..keys.len() - 1]).to_owned();
+    assert!(before.starts_with('á'));
+    assert_eq!(field.type_keys("~"), before, "too long to undo");
+
     // The switch shortcut in the middle of the word.
     let mut field = Field::vni();
     field.type_keys(&format!("{long}d"));
@@ -381,6 +388,32 @@ fn a_word_too_long_to_be_vietnamese_stays_as_typed() {
         field.hold(mods);
     }
     assert_eq!(field.type_keys("a1"), format!("{long}da1"));
+}
+
+#[test]
+fn a_long_word_is_remembered_after_it_ends() {
+    let long = "x".repeat(50);
+    let macros = [("tks", "thanks"), ("vn", "viet nam")];
+    for (keys, want) in [
+        (".vn ", ".vn "),
+        ("@vn ", "@vn "),
+        (" <a1", "a1"),
+        (" <tks ", "tks "),
+        (" <<a1", ""),
+    ] {
+        let mut field = Field::with_macros(&macros);
+        let want = match want {
+            "" => format!("{}a1", &long[1..]),
+            _ => format!("{long}{want}"),
+        };
+        assert_eq!(field.type_keys(&format!("{long}{keys}")), want, "{keys}");
+    }
+
+    let mut field = Field::vni().with(&["auto_switch"]);
+    field.core.set_vietnamese(false);
+    let keys = format!("{long}(vie6t5 ");
+    assert_eq!(field.type_keys(&keys), keys);
+    assert!(!field.core.vietnamese());
 }
 
 /// Old words are dropped as typing goes on; the latest ones must still work.

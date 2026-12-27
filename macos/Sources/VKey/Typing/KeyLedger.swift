@@ -10,7 +10,12 @@ struct KeyLedger {
     private var releases: [Int64: Release] = [:]
 
     mutating func pressed(_ code: Int64, isRepeat: Bool) {
-        if !isRepeat { releases[code] = nil }
+        if !isRepeat {
+            releases[code] = nil
+        } else if releases[code] == nil {
+            // The key went down while the tap was off, so the app got the press.
+            releases[code] = .pass
+        }
     }
 
     mutating func delivered(_ code: Int64, later: Bool = false) {

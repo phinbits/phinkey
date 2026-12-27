@@ -377,13 +377,8 @@ impl Word {
     /// Whether this bracket typed the last letter, with or without Shift: the first letter of a
     /// sentence gets the Shift from us.
     fn ends_in_bracket(&self, key: char) -> bool {
-        let unshifted = |ch| match ch {
-            '{' => '[',
-            '}' => ']',
-            _ => ch,
-        };
         let typed = self.letters.last().and_then(|l| l.typed_by);
-        typed.is_some_and(|typed| unshifted(typed) == unshifted(key))
+        typed.is_some_and(|typed| Method::Telex.action(typed) == Method::Telex.action(key))
     }
 
     fn push_horned(&mut self, base: char, key: char) -> bool {

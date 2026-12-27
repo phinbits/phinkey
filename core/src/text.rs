@@ -28,7 +28,8 @@ pub struct Edit {
 
 #[derive(Clone, Debug)]
 enum Piece {
-    Word(Word, String),
+    /// With what the app shows of it, and how many letters came after those kept.
+    Word(Word, String, usize),
     /// Any character that isn't a letter or digit, as a string so that a token can borrow it.
     Break(String),
 }
@@ -36,7 +37,7 @@ enum Piece {
 impl Piece {
     fn shown(&self) -> &str {
         match self {
-            Piece::Word(_, shown) => shown,
+            Piece::Word(_, shown, _) => shown,
             Piece::Break(text) => text,
         }
     }
@@ -99,10 +100,10 @@ impl Typing {
             return self.insert_letter(ch, rules);
         }
         let sentence = self.sentence.after(ch, self.last_break());
-        if self.beyond > 0 {
-            self.reset();
-        }
-        let expanded = ending.macros.and_then(|table| self.expand(ch, table));
+        let expanded = ending
+            .macros
+            .filter(|_| self.beyond == 0)
+            .and_then(|table| self.expand(ch, table));
         let edit = match expanded {
             Some(_) => {
                 self.reset();
@@ -184,7 +185,7 @@ impl Typing {
             && before[at + 1..]
                 .iter()
                 .all(|p| p.is_one_of("\"'”’)]}*.,;:!?…"));
-        let Piece::Word(typed, keys) = &before[at] else {
+        let Piece::Word(typed, keys, _) = &before[at] else {
             return None;
         };
         // What was deleted and typed again may differ from what the app shows.
@@ -201,7 +202,7 @@ impl Typing {
                 text.push(space);
             }
         }
-        self.past[at] = Piece::Word(word, shown);
+        self.past[at] = Piece::Word(word, shown, 0);
         Some((edit, Switched::new(new, old)))
     }
 
@@ -266,21 +267,21 @@ impl Typing {
             return;
         }
         if matches!(self.past.last(), Some(Piece::Word(..))) {
-            let Some(Piece::Word(word, shown)) = self.past.pop() else {
+            let Some(Piece::Word(word, shown, beyond)) = self.past.pop() else {
                 return;
             };
-            (self.word, self.shown) = (word, shown);
+            (self.word, self.shown, self.beyond) = (word, shown, beyond);
         }
     }
 
     fn end_word(&mut self) {
         self.capitalised = false;
         if !self.word.is_empty() {
-            let (word, shown) = (
+            self.past.push(Piece::Word(
                 std::mem::take(&mut self.word),
                 std::mem::take(&mut self.shown),
-            );
-            self.past.push(Piece::Word(word, shown));
+                std::mem::take(&mut self.beyond),
+            ));
         }
     }
 
@@ -331,7 +332,7 @@ impl Typing {
             .rposition(Piece::is_space)
             .map_or(0, |at| at + 1);
         let past = self.past[start..].iter().map(|piece| match piece {
-            Piece::Word(word, shown) => (shown.as_str(), word.keys()),
+            Piece::Word(word, shown, _) => (shown.as_str(), word.keys()),
             Piece::Break(text) => (text.as_str(), text.as_str()),
         });
         past.chain([(self.shown.as_str(), self.word.keys())])
