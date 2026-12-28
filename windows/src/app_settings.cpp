@@ -2,35 +2,17 @@
 #include "app.h"
 #include "autostart.h"
 #include "dialogs.h"
+#include "explorer.h"
 #include "icon_renderer.h"
 #include "settings_model.h"
 #include "strings.h"
-
-#include <shellapi.h>
 
 namespace vkey {
 namespace {
 constexpr UINT kLongestRecordingMs = 10000;
 constexpr int kLargestPicture = 256;
 
-// Returns what went wrong, or an empty string.
-std::wstring show_log(const std::filesystem::path &settings_path) {
-  const std::filesystem::path log = log_path(settings_path);
-  std::error_code ignored;
-  // Nothing is written until something happens, so until then only the folder can be shown.
-  const std::wstring target = std::filesystem::exists(log, ignored)
-                                  ? L"/select,\"" + log.wstring() + L"\""
-                                  : L"\"" + log.parent_path().wstring() + L"\"";
-  // By its full path: a program of the same name beside ours must not run instead.
-  wchar_t windows[MAX_PATH] = {};
-  GetWindowsDirectoryW(windows, MAX_PATH);
-  const std::wstring explorer = std::wstring(windows) + L"\\explorer.exe";
-  const auto result = reinterpret_cast<INT_PTR>(ShellExecuteW(
-      nullptr, L"open", explorer.c_str(), target.c_str(), nullptr, SW_SHOWNORMAL));
-  // Values up to 32 are errors.
-  return result > 32 ? std::wstring() : error_text(GetLastError());
-}
-}
+}  // namespace
 
 std::string App::answer(const Question &question) {
   const std::string &command = question.command;

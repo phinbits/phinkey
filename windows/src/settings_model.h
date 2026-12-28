@@ -18,6 +18,8 @@ struct IconStyle {
   std::string foreground;
   std::string background;
   bool outline = false;
+
+  bool operator==(const IconStyle &) const = default;
 };
 
 struct AppRule {
@@ -32,6 +34,12 @@ struct AppRule {
 
 enum class AppLanguage { Last, Vietnamese, English };
 
+// The typing method in use, and the setting it comes from: an app can have its own.
+struct MethodInUse {
+  std::string name;
+  std::string path;
+};
+
 // The write methods, in the order lists show them.
 inline constexpr const char *kOutputs[] = {"auto", "backspace", "guard", "select"};
 size_t output_index(const std::string &output);
@@ -43,6 +51,7 @@ IconStyle read_icon(const Core &core, bool vietnamese);
 AppRule read_app(const Core &core, const std::string &id);
 
 AppLanguage language_of(const AppRule &rule);
+MethodInUse method_in(const Core &core, const std::string &app);
 
 // These return what went wrong, or an empty string.
 std::string write_flag(Core &core, const char *name, bool value);

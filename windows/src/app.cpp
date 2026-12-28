@@ -2,6 +2,7 @@
 
 #include "autostart.h"
 #include "dialogs.h"
+#include "edition.h"
 #include "injector.h"
 #include "process_info.h"
 #include "settings_model.h"
@@ -63,13 +64,14 @@ void App::send(std::span<const KeyEvent> events) {
   PostMessageW(window_, kInputRefused, 0, 0);
 }
 
-int App::run() {
+int App::run(bool open_window) {
   create_window();
   if (!window_) {
     show_problem(nullptr, error_text(GetLastError()));
     return 1;
   }
   start();
+  if (open_window) show_settings();
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
     TranslateMessage(&message);
@@ -89,8 +91,9 @@ void App::create_window() {
   type.lpszClassName = kMainWindowClass;
   RegisterClassExW(&type);
   // A real window that is never shown: message-only windows don't hear about sleep or the taskbar.
-  window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMainWindowClass, S_APP, WS_POPUP, 0, 0, 0, 0,
-                            nullptr, nullptr, type.hInstance, this);
+  window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kMainWindowClass,
+                            kHasWindow ? kGuiWindowTitle : S_APP, WS_POPUP, 0, 0, 0, 0, nullptr,
+                            nullptr, type.hInstance, this);
   if (!window_) return;
   taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
   // Without this, Explorer and a second copy can't reach us while we run as administrator.
@@ -114,6 +117,7 @@ void App::start() {
   if (!problem_.empty()) show_problem(nullptr, fill(S_SETTINGS_BROKEN, widen(problem_)));
   // The messages above let Quit be chosen.
   if (!tray_) return;
+  if (!kHasWindow) resume_macro_file();
   if (read_flag(core_, "start_at_login")) {
     // The program may have moved since this was set.
     if (const std::wstring problem = set_autostart(true); !problem.empty()) tray_->notify(problem);
@@ -144,7 +148,12 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       on_tray(wide, data);
       return 0;
     case kShowSettingsMessage:
-      show_settings();
+      // A second copy was opened.
+      if (kHasWindow) {
+        show_settings();
+      } else {
+        tray_->notify(S_ALREADY_RUNNING);
+      }
       return 0;
     case WM_COPYDATA:
       return answer_question(reinterpret_cast<HWND>(wide),
@@ -155,6 +164,9 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       return 0;
     case kLanguageSwitched:
       language_switched();
+      return 0;
+    case kMacroFileChanged:
+      load_macro_file();
       return 0;
     case kInputRefused:
       tray_->notify(S_INPUT_REFUSED);
@@ -194,6 +206,8 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
 void App::close() {
   // Without us its window can't change anything.
   settings_.close();
+  // It posts to this window.
+  macro_watcher_.stop();
   WTSUnRegisterSessionNotification(window_);
   tray_.reset();
   PostQuitMessage(0);
@@ -215,6 +229,7 @@ void App::on_timer(WPARAM timer) {
   if (timer == kSaveTimer) save();
   if (timer == kTrayTimer) refresh_tray();
   if (timer == kRecordingTimer) router_.set_paused(false);
+  if (timer == kMacroTimer) load_macro_file();
 }
 
 void App::settings_changed() {

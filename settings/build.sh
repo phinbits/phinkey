@@ -1,5 +1,7 @@
 #!/bin/zsh
 # Builds the settings window and puts it at a path: "mac" or "windows", then the path.
+# For macOS a program. For Windows a static library with the typing core in it, which
+# windows/build.sh links into VNKeyGUI.exe.
 set -euo pipefail
 system=${1:?mac or windows} to=${2:?where to put it}
 to=${to:A}
@@ -17,8 +19,9 @@ case $system in
     ;;
   windows)
     target=x86_64-pc-windows-gnu
-    cargo build --release --locked --target $target
-    cp $CARGO_TARGET_DIR/$target/release/vnkey-settings.exe $to
+    cargo rustc --release --locked --target $target --lib --crate-type staticlib -- \
+      --print native-static-libs
+    cp $CARGO_TARGET_DIR/$target/release/libvnkey_settings.a $to
     ;;
   *)
     print -u2 "unknown system: $system"

@@ -1,6 +1,7 @@
 //! The C interface declared in `include/vkey.h`. Handles are not thread-safe: the shell locks.
 
 use crate::controller::{Controller, Key, Outcome};
+use crate::macros;
 use crate::settings::{self, Output};
 use serde_json::{Value, json};
 use std::ffi::{CStr, CString, c_char};
@@ -179,6 +180,34 @@ pub unsafe extern "C" fn vk_set(
         handle.controller.set(&as_strs(&keys), value)
     });
     give_error(result)
+}
+
+/// The macro table as a file to edit by hand, under `header` as comments.
+///
+/// # Safety
+/// See `text`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vk_macros_text(handle: &Handle, header: *const c_char) -> *mut c_char {
+    let header = unsafe { text(header) }.unwrap_or_default();
+    give(macros::to_text(&handle.controller.settings().macros, header))
+}
+
+/// Replaces the macro table with what such a file holds.
+///
+/// # Safety
+/// `content` must point to `len` bytes, and `bad_line` must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vk_load_macros(
+    handle: &mut Handle,
+    content: *const u8,
+    len: usize,
+    bad_line: *mut u32,
+) -> bool {
+    let content = unsafe { std::slice::from_raw_parts(content, len) };
+    let loaded = macros::from_text(content)
+        .and_then(|table| handle.controller.set(&["macros"], json!(table)).map_err(|_| 0));
+    unsafe { *bad_line = loaded.err().unwrap_or(0) };
+    loaded.is_ok()
 }
 
 /// # Safety

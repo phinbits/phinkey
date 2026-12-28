@@ -7,13 +7,13 @@ namespace vkey {
 // Held by the one running copy. Two would edit the same keys.
 class SingleInstance {
  public:
-  // Waits this long for another copy to quit.
-  explicit SingleInstance(DWORD wait_ms);
+  SingleInstance();
   ~SingleInstance();
   SingleInstance(const SingleInstance &) = delete;
   SingleInstance &operator=(const SingleInstance &) = delete;
 
-  bool alone() const { return owned_; }
+  // Waits this long for another copy to quit. Returns whether we are now the only one.
+  bool wait(DWORD wait_ms);
 
  private:
   Handle mutex_;

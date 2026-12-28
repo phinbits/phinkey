@@ -1,4 +1,5 @@
-// The settings window: a program of its own beside ours, written in Rust and shared with macOS.
+// The settings window: our own program run a second time, so that typing carries none of it. The
+// window is written in Rust and shared with macOS.
 #pragma once
 
 #include "win.h"
@@ -11,7 +12,6 @@ namespace vkey {
 class SettingsWindow {
  public:
   SettingsWindow() = default;
-  ~SettingsWindow() { close(); }
   SettingsWindow(const SettingsWindow &) = delete;
   SettingsWindow &operator=(const SettingsWindow &) = delete;
 
@@ -19,12 +19,14 @@ class SettingsWindow {
   // wrong, or an empty string.
   std::wstring show(const std::string &tab = {});
   bool is_open() const;
-  void close();
+  void close() { job_.reset(); }
   // The tab asked for since the last call, empty for none in particular. The window asks for it
   // each time it reads the settings.
   std::optional<std::string> take_request();
 
  private:
+  // The window goes when this closes, however we quit, so that two are never on screen.
+  Handle job_;
   Handle process_;
   DWORD id_ = 0;
   std::optional<std::string> request_;

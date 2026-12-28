@@ -62,6 +62,12 @@ AppRule read_app(const Core &core, const std::string &id) {
   return rule_of(id, read(core, json_path({"apps", id})));
 }
 
+MethodInUse method_in(const Core &core, const std::string &app) {
+  const std::string own = app.empty() ? std::string() : read_app(core, app).method;
+  if (!own.empty()) return {own, json_path({"apps", app, "method"})};
+  return {read_text(core, "method"), json_path({"method"})};
+}
+
 AppLanguage language_of(const AppRule &rule) {
   if (!rule.pinned || !rule.vietnamese) return AppLanguage::Last;
   return *rule.vietnamese ? AppLanguage::Vietnamese : AppLanguage::English;
