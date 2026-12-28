@@ -8,8 +8,11 @@ struct KeyLedger {
     }
 
     private var releases: [Int64: Release] = [:]
+    /// The keys the user holds, whether or not the app knows.
+    private(set) var held: Set<Int64> = []
 
     mutating func pressed(_ code: Int64, isRepeat: Bool) {
+        held.insert(code)
         if !isRepeat {
             releases[code] = nil
         } else if releases[code] == nil {
@@ -19,6 +22,7 @@ struct KeyLedger {
     }
 
     mutating func delivered(_ code: Int64, later: Bool = false) {
+        held.insert(code)
         releases[code] = later ? .sendLater : .pass
     }
 
@@ -28,6 +32,7 @@ struct KeyLedger {
     }
 
     mutating func released(_ code: Int64) -> Release {
-        releases.removeValue(forKey: code) ?? .pass
+        held.remove(code)
+        return releases.removeValue(forKey: code) ?? .pass
     }
 }

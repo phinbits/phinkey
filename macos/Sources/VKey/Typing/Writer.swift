@@ -7,10 +7,29 @@ enum Stroke: Equatable {
     case selectLeft
     case enter
     case text([UniChar])
+    case release(Int64)
 
     private static let invisible: UniChar = 0x202F
     /// macOS drops what doesn't fit in one event.
     private static let maxUnits = 20
+
+    /// The key it presses. Text needs one too, and borrows `A`.
+    var code: Int64 {
+        switch self {
+        case .backspace: return 51
+        case .enter: return 36
+        case .selectLeft: return 123
+        case .text: return 0
+        case .release(let code): return code
+        }
+    }
+
+    /// A simulated press is lost while the user holds the same key, as `A` often still is when the
+    /// `3` of `a3` comes, so those keys are let go first.
+    static func plan(_ edit: Edit, method: OutputRule.Method, held: Set<Int64>) -> [Stroke] {
+        let strokes = plan(edit, method: method)
+        return held.intersection(strokes.map(\.code)).sorted().map(Stroke.release) + strokes
+    }
 
     static func plan(_ edit: Edit, method: OutputRule.Method) -> [Stroke] {
         let text = lines(edit.text)
@@ -53,8 +72,8 @@ final class Writer: @unchecked Sendable {
     init(currentPid: @escaping () -> pid_t) { self.currentPid = currentPid }
 
     /// Posts from inside the tap callback: macOS delivers these before the event being handled.
-    func write(_ edit: Edit, method: OutputRule.Method, proxy: CGEventTapProxy) {
-        for stroke in Stroke.plan(edit, method: method) {
+    func write(_ strokes: [Stroke], proxy: CGEventTapProxy) {
+        for stroke in strokes {
             for event in events(stroke) { event.tapPostEvent(proxy) }
         }
     }
@@ -63,13 +82,13 @@ final class Writer: @unchecked Sendable {
     /// typed while an edit is still being written waits its turn.
     ///
     /// What is left when the user moves to another app is dropped: it would edit the wrong text.
-    func writePaced(_ edit: Edit?, rule: OutputRule, then original: CGEvent?) {
+    func writePaced(_ strokes: [Stroke], delay: useconds_t, then original: CGEvent?) {
         let target = currentPid()
         queue.async { [self] in
-            for stroke in edit.map({ Stroke.plan($0, method: rule.method) }) ?? [] {
+            for stroke in strokes {
                 guard currentPid() == target else { return }
                 for event in events(stroke) { event.post(tap: .cgSessionEventTap) }
-                usleep(rule.delay)
+                usleep(delay)
             }
             guard currentPid() == target else { return }
             original?.setIntegerValueField(.eventSourceUserData, value: KeyPress.marker)
@@ -79,15 +98,16 @@ final class Writer: @unchecked Sendable {
 
     private func events(_ stroke: Stroke) -> [CGEvent] {
         switch stroke {
-        case .backspace: return press(51)
-        case .enter: return press(36)
-        case .selectLeft: return press(123, flags: [.maskShift, .maskNumericPad, .maskSecondaryFn])
-        case .text(let units): return press(0, text: units)
+        case .backspace, .enter: return press(stroke)
+        case .selectLeft: return press(stroke, flags: [.maskShift, .maskNumericPad, .maskSecondaryFn])
+        case .text(let units): return press(stroke, text: units)
+        case .release: return Array(press(stroke).suffix(1))
         }
     }
 
-    private func press(_ code: CGKeyCode, flags: CGEventFlags = [], text: [UniChar]? = nil) -> [CGEvent] {
+    private func press(_ stroke: Stroke, flags: CGEventFlags = [], text: [UniChar]? = nil) -> [CGEvent] {
         [true, false].compactMap { down in
+            let code = CGKeyCode(stroke.code)
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return nil }
             // Set even when empty: a Shift the user still holds must not reach this key.
             event.flags = flags

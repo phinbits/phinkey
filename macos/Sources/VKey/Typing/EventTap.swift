@@ -146,18 +146,19 @@ final class EventTap: @unchecked Sendable {
     private func write(_ edit: Edit?, _ proxy: CGEventTapProxy, then event: CGEvent? = nil) -> Bool {
         let rule = core.outputRule
         if let edit { Log.write("edit: \(edit.backspaces) back, \(edit.text.count) typed, \(rule.method), \(rule.delay) µs") }
+        let strokes = edit.map { Stroke.plan($0, method: rule.method, held: ledger.held) } ?? []
         if rule.delay > 0 {
-            writer.writePaced(edit, rule: rule, then: event?.copy())
+            writer.writePaced(strokes, delay: rule.delay, then: event?.copy())
             return true
         }
-        if let edit { writer.write(edit, method: rule.method, proxy: proxy) }
+        writer.write(strokes, proxy: proxy)
         return false
     }
 
     private func keyUp(_ event: CGEvent) -> Bool {
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         let release = ledger.released(code)
-        if release == .sendLater { writer.writePaced(nil, rule: core.outputRule, then: event.copy()) }
+        if release == .sendLater { writer.writePaced([], delay: core.outputRule.delay, then: event.copy()) }
         return release == .pass
     }
 }
