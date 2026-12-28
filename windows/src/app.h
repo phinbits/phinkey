@@ -43,6 +43,7 @@ class App {
   void on_session_change();
   void open_menu(POINT at);
   void choose(UINT command, const std::string &app);
+  void flip(const char *setting);
   void set_language(bool vietnamese);
   void set_app_rule(UINT command, const std::string &app);
   void restart_elevated();

@@ -74,6 +74,8 @@ struct GeneralPage: View {
                 Button("Tuỳ chỉnh…") { isDesigningIcon = true }
             }
             PresetStrip(model: model)
+            Check("Hiện ổ khoá khi bàn phím bị khoá", isOn: model.binding("lock_badge", default: true))
+                .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó \(appName) không gõ được, dù có hiện ổ khoá hay không.")
         }
         .sheet(isPresented: $isDesigningIcon) { IconDesigner(model: model) }
     }

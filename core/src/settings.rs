@@ -48,6 +48,8 @@ pub struct Settings {
     /// A sound when the user switches the language.
     pub switch_sound: bool,
     pub start_at_login: bool,
+    /// macOS only: a lock on the menu bar icon while another app locks the keyboard.
+    pub lock_badge: bool,
     /// The shell writes what it does, but never what is typed, to a log file.
     pub debug_log: bool,
     pub icon: Icon,
@@ -78,6 +80,7 @@ impl Default for Settings {
             switch_hotkey_2: String::new(),
             switch_sound: false,
             start_at_login: false,
+            lock_badge: true,
             debug_log: false,
             icon: Icon::default(),
         }

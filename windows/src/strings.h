@@ -24,6 +24,7 @@
 #define S_MENU_TELEX W("Telex")
 #define S_MENU_APP W("Thiết lập cho %1")
 #define S_MENU_SETTINGS W("Cài đặt...")
+#define S_MENU_BLOCKED W("%1 chạy với quyền quản trị nên " APP_NAME " không gõ được")
 #define S_MENU_ELEVATE W("Chạy lại với quyền quản trị")
 #define S_MENU_QUIT W("Thoát")
 

@@ -31,8 +31,6 @@ Row row_of(const Macro &macro) {
 int MacrosPage::template_id() const { return IDD_MACROS; }
 
 void MacrosPage::init() {
-  check(IDC_MACROS_ENABLED, read_flag(context_.core, "macros_enabled"));
-  check(IDC_MACROS_ENGLISH, read_flag(context_.core, "macros_in_english"));
   add_columns(item(IDC_LIST), {{S_COLUMN_SHORTHAND, 30}, {S_COLUMN_TEXT, 70}});
   SendDlgItemMessageW(dialog_, IDC_SEARCH, EM_SETCUEBANNER, TRUE,
                       reinterpret_cast<LPARAM>(S_SEARCH_HINT));
@@ -41,6 +39,8 @@ void MacrosPage::init() {
 
 void MacrosPage::refresh() {
   const bool was_filling = std::exchange(filling_, true);
+  check(IDC_MACROS_ENABLED, read_flag(context_.core, "macros_enabled"));
+  check(IDC_MACROS_ENGLISH, read_flag(context_.core, "macros_in_english"));
   const std::string query = text(IDC_SEARCH);
   macros_ = read_macros(context_.core);
   std::erase_if(macros_, [&](const Macro &macro) { return !matches_search(macro, query); });

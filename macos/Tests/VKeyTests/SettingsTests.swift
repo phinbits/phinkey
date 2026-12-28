@@ -34,3 +34,22 @@ import Testing
     #expect(icon.size.width < 100)
     #expect(icon.size.height == 18)
 }
+
+@Test func aBadgeKeepsTheIconRecognisable() {
+    let styles = [["kind": "text", "value": "V", "background": "auto"], ["kind": "text", "value": "V", "background": "#C62828"]]
+    for icon in styles.map({ IconRenderer.image(IconStyle($0)) }) {
+        for badge in [IconRenderer.Badge.locked, .warning] {
+            let badged = IconRenderer.badged(icon, badge)
+            #expect(badged.size.height == icon.size.height && badged.size.width > icon.size.width)
+            #expect(badged.isTemplate == icon.isTemplate)
+        }
+    }
+}
+
+@Test func aLockedKeyboardSaysWhoLockedItAndWhatToDo() {
+    let named = Health.State.blocked(by: "Vivaldi")
+    #expect(named.explanation?.contains("Vivaldi") == true && named.advice?.contains("Vivaldi") == true)
+    let unnamed = Health.State.blocked(by: nil)
+    #expect(unnamed.explanation != nil && unnamed.advice != nil)
+    #expect(Health.State.working.advice == nil && Health.State.needsPermission.advice == nil)
+}
