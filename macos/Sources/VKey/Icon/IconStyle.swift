@@ -13,13 +13,7 @@ struct IconStyle: Equatable {
 
     enum Shape { case none, outline, filled }
 
-    var shape: Shape {
-        get { !background.isEmpty ? .filled : outline ? .outline : .none }
-        set {
-            outline = newValue == .outline
-            background = newValue == .filled ? IconStyle.automatic : ""
-        }
-    }
+    var shape: Shape { !background.isEmpty ? .filled : outline ? .outline : .none }
 
     init(_ json: Any?) {
         guard let json = json as? [String: Any] else { return }
@@ -28,15 +22,5 @@ struct IconStyle: Equatable {
         foreground = json["foreground"] as? String ?? foreground
         background = json["background"] as? String ?? background
         outline = json["outline"] as? Bool ?? outline
-    }
-
-    init(kind: String = "text", _ value: String, shape: Shape = .none, background: String? = nil) {
-        (self.kind, self.value) = (kind, value)
-        self.shape = shape
-        if let background { self.background = background }
-    }
-
-    var json: [String: Any] {
-        ["kind": kind, "value": value, "foreground": foreground, "background": background, "outline": outline]
     }
 }

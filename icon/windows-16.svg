@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Windows, 16 px. -->
+  <defs>
+    <path id="tile" transform="translate(-1.94 -1.94) scale(0.01942)" d="M640.6 100C722.2 100 768.8 100 806.9 113.9 854.9 131.4 892.6 169.1 910.1 217.1 924 255.2 924 301.8 924 383.4L924 640.6C924 722.2 924 768.8 910.1 806.9 892.6 854.9 854.9 892.6 806.9 910.1 768.8 924 722.2 924 640.6 924L383.4 924C301.8 924 255.2 924 217.1 910.1 169.1 892.6 131.4 854.9 113.9 806.9 100 768.8 100 722.2 100 640.6L100 383.4C100 301.8 100 255.2 113.9 217.1 131.4 169.1 169.1 131.4 217.1 113.9 255.2 100 301.8 100 383.4 100Z"/>
+    <linearGradient id="face" x2="0" y2="1"><stop offset="0" stop-color="#FFF"/><stop offset="1" stop-color="#F7EEDF"/></linearGradient>
+    <clipPath id="inside"><use href="#tile"/></clipPath>
+  </defs>
+  <g clip-path="url(#inside)">
+    <use href="#tile" fill="#CDB48F"/>
+    <use href="#tile" y="-2" fill="url(#face)"/>
+    <use href="#tile" fill="none" stroke="#B9966C" stroke-opacity=".5" stroke-width="52"/>
+  </g>
+  <path fill="#CB2B28" d="M3 3H5.85L8.77 7.59 11.44 3H13L8.93 10H7.45Z"/>
+  <rect x="3" y="11" width="10" height="1" rx="0.5" fill="#F7B11E"/>
+</svg>

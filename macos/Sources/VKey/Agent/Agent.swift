@@ -33,15 +33,16 @@ final class Agent: NSObject, NSApplicationDelegate {
         if let problem = core.openProblem { Alert.show("Không đọc được tệp cài đặt", problem) }
         let isFirstRun = !FileManager.default.fileExists(atPath: Agent.settingsPath)
         if isFirstRun {
-            showWindow(welcome: true)
+            SettingsProcess.show(welcome: true)
+            startFile()
         } else if !health.isTrusted || Restart.happened {
-            openSettings(nil)
+            SettingsProcess.show()
         }
     }
 
     /// macOS can hide a menu bar icon behind the notch, so opening the app again shows the settings.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
-        openSettings(nil)
+        SettingsProcess.show()
         return false
     }
 
@@ -50,6 +51,12 @@ final class Agent: NSObject, NSApplicationDelegate {
         save()
         // Without VKey its window can't change anything.
         SettingsProcess.close()
+    }
+
+    /// Setting anything writes the file, so that the next start is no longer the first.
+    private func startFile() {
+        guard let method = core.get(["method"]) else { return }
+        changeRule(["method"], method)
     }
 
     private func handOverToRunningCopy() -> Bool {
@@ -110,12 +117,6 @@ extension Agent: TrayActions {
     func languageSwitched() {
         refresh()
         playSwitchSound()
-    }
-
-    func openSettings(_ tab: SettingsTab?) { showWindow(tab) }
-
-    private func showWindow(_ tab: SettingsTab? = nil, welcome: Bool = false) {
-        SettingsProcess.show(tab, welcome: welcome) { problem in Alert.show("Không mở được cửa sổ cài đặt", problem) }
     }
 
     func changeRule(_ path: [String], _ value: Any) {

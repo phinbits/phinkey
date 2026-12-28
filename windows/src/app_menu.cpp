@@ -41,7 +41,6 @@ void App::on_tray(WPARAM wide, LPARAM data) {
 }
 
 void App::refresh_tray() {
-  // The settings window can still finish a change after Quit was chosen.
   if (!tray_) return;
   const bool vietnamese = core_.vietnamese();
   const ProcessInfo front = foreground_.front();
@@ -57,7 +56,7 @@ void App::refresh_tray() {
   }
   if (icons_.problem() == reported_icon_problem_) return;
   reported_icon_problem_ = icons_.problem();
-  // The settings window shows it itself, next to the field being filled in.
+  // The settings window says it itself.
   if (!reported_icon_problem_.empty() && !settings_.is_open()) tray_->notify(reported_icon_problem_);
 }
 
@@ -97,9 +96,9 @@ void App::choose(UINT command, const std::string &app) {
     case kMenuMacros:
       return flip("macros_enabled");
     case kMenuMacroTable:
-      return settings_.show(SettingsTab::Macros);
+      return show_settings("macros");
     case kMenuSettings:
-      return settings_.show();
+      return show_settings();
     case kMenuElevate:
       return restart_elevated();
     case kMenuQuit:

@@ -170,6 +170,19 @@ std::wstring draw_content(Graphics &graphics, const IconRequest &request) {
   return draw_text(graphics, request);
 }
 
+// Returns what went wrong, or an empty string.
+std::wstring draw_on(Bitmap &canvas, const IconRequest &request) {
+  Graphics graphics(&canvas);
+  graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+  graphics.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+  graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
+  std::wstring problem = draw_content(graphics, request);
+  if (!problem.empty()) return problem;
+  if (request.warning) draw_warning(graphics, request.size);
+  graphics.Flush(FlushIntentionSync);
+  return {};
+}
+
 }  // namespace
 
 GdiPlus::GdiPlus() {
@@ -183,17 +196,30 @@ GdiPlus::~GdiPlus() {
 
 DrawnIcon draw_icon(const IconRequest &request) {
   Bitmap canvas(request.size, request.size, PixelFormat32bppARGB);
-  Graphics graphics(&canvas);
-  graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-  graphics.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-  graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
-  std::wstring problem = draw_content(graphics, request);
+  std::wstring problem = draw_on(canvas, request);
   if (!problem.empty()) return {nullptr, std::move(problem)};
-  if (request.warning) draw_warning(graphics, request.size);
-  graphics.Flush(FlushIntentionSync);
   HICON icon = nullptr;
   if (canvas.GetHICON(&icon) != Ok || !icon) return {nullptr, S_ICON_FAILED};
   return {Icon(icon), {}};
+}
+
+DrawnPixels draw_pixels(const IconRequest &request) {
+  Bitmap canvas(request.size, request.size, PixelFormat32bppARGB);
+  std::wstring problem = draw_on(canvas, request);
+  if (!problem.empty()) return {{}, std::move(problem)};
+  std::string rgba;
+  constexpr char kDigits[] = "0123456789abcdef";
+  for (int y = 0; y < request.size; ++y) {
+    for (int x = 0; x < request.size; ++x) {
+      Color color;
+      if (canvas.GetPixel(x, y, &color) != Ok) return {{}, S_ICON_FAILED};
+      for (const BYTE part : {color.GetR(), color.GetG(), color.GetB(), color.GetA()}) {
+        rgba += kDigits[part >> 4];
+        rgba += kDigits[part & 15];
+      }
+    }
+  }
+  return {std::move(rgba), {}};
 }
 
 }  // namespace vkey

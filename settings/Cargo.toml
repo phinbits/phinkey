@@ -1,0 +1,30 @@
+# The settings window, shared by macOS and Windows. A workspace of its own, so that testing the core
+# doesn't download or build Rune.
+[workspace]
+
+[package]
+name = "vnkey-settings"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Pre-release: bump the rev on purpose, never to a branch. The same rev as Sysbeat.
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "text-full", "text-edit", "accessibility", "cpu-boot", "desktop-shell", "native-file-dialog", "virtual-list", "metal-backend"] }
+rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+# Lets a debug build draw itself to a picture, with Rune's `--snap`.
+snap = ["rune/default"]
+
+# Almost all of the program is Rune, so these halve it.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

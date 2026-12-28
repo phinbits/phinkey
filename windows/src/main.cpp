@@ -3,7 +3,6 @@
 #include "single_instance.h"
 #include "strings.h"
 
-#include <commctrl.h>
 #include <objbase.h>
 #include <shlobj.h>
 
@@ -13,7 +12,7 @@ using namespace vkey;
 
 constexpr DWORD kReplaceWaitMs = 10000;
 
-// Some of the system's file windows need COM.
+// Showing a file in Explorer needs COM.
 class Com {
  public:
   Com() : ready_(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {}
@@ -55,11 +54,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     return 0;
   }
   const Com com;
-  const INITCOMMONCONTROLSEX controls{sizeof(INITCOMMONCONTROLSEX), ICC_STANDARD_CLASSES |
-                                                                        ICC_LISTVIEW_CLASSES |
-                                                                        ICC_TAB_CLASSES |
-                                                                        ICC_UPDOWN_CLASS};
-  InitCommonControlsEx(&controls);
   const std::wstring path = settings_path();
   if (path.empty()) {
     show_problem(nullptr, S_NO_APPDATA);

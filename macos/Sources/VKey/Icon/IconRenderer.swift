@@ -74,6 +74,12 @@ enum IconRenderer {
         return image
     }
 
+    /// The icon as the menu bar shows it. macOS colours a template only there.
+    static func preview(_ style: IconStyle, onLight isLight: Bool) -> NSImage {
+        let icon = image(style)
+        return icon.isTemplate ? tinted(icon, isLight ? .black : .white) : icon
+    }
+
     private static func drawBox(_ style: IconStyle, in bounds: NSRect, fill: NSColor?, line: NSColor) {
         let lineWidth: CGFloat = style.outline ? 1.5 : 0
         let margin = (height - boxHeight) / 2
@@ -162,12 +168,6 @@ enum IconRenderer {
         guard hex.hasPrefix("#"), hex.count == 7, let value = Int(hex.dropFirst(), radix: 16) else { return nil }
         let part = { (shift: Int) in CGFloat((value >> shift) & 0xFF) / 255 }
         return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
-    }
-
-    static func hex(_ color: NSColor) -> String {
-        guard let color = color.usingColorSpace(.sRGB) else { return "" }
-        let part = { (value: CGFloat) in Int((value * 255).rounded()) }
-        return String(format: "#%02X%02X%02X", part(color.redComponent), part(color.greenComponent), part(color.blueComponent))
     }
 
     private static func contrast(to color: NSColor) -> NSColor {

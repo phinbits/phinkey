@@ -6,9 +6,11 @@
 #include "foreground.h"
 #include "hook_thread.h"
 #include "icon_cache.h"
+#include "json.h"
 #include "key_router.h"
 #include "output_queue.h"
 #include "settings_file.h"
+#include "settings_port.h"
 #include "settings_window.h"
 #include "tray_icon.h"
 #include "windows_keyboard.h"
@@ -19,6 +21,8 @@ namespace vkey {
 inline constexpr UINT kShowSettingsMessage = WM_APP + 2;
 // Tries again to show a tray icon the taskbar didn't take.
 inline constexpr UINT_PTR kTrayTimer = 2;
+// Ends a recording whose window never said that it was over.
+inline constexpr UINT_PTR kRecordingTimer = 3;
 
 class App {
  public:
@@ -48,6 +52,14 @@ class App {
   void set_app_rule(UINT command, const std::string &app);
   void restart_elevated();
 
+  std::string answer(const Question &question);
+  std::string status();
+  std::string change(const Question &question);
+  std::string import_settings(const std::string &settings);
+  std::string draw_for_window(const Json &request);
+  void show_settings(const std::string &tab = {});
+  void record_for_window(bool recording);
+
   void settings_changed();
   void state_changed();
   void language_switched();
@@ -55,6 +67,7 @@ class App {
   void save();
   void report(const std::string &problem);
 
+  const std::wstring settings_path_;
   std::string problem_;
   Core core_;
   SettingsFile file_;
