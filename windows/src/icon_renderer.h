@@ -31,4 +31,12 @@ struct DrawnIcon {
 
 DrawnIcon draw_icon(const IconRequest &request);
 
+struct DrawnPixels {
+  std::string rgba;  // straight colours, row by row from the top, in hex
+  std::wstring problem;
+};
+
+// The same drawing, for the settings window to show.
+DrawnPixels draw_pixels(const IconRequest &request);
+
 }  // namespace vkey

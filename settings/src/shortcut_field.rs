@@ -3,8 +3,9 @@
 use rune::{El, col, row, text};
 use serde_json::Value;
 
-use crate::look::{Look, NEAR, body, caption};
-use crate::parts::{CONTROL, CONTROL_CORNER};
+use crate::controls::{CONTROL, CONTROL_CORNER, small_button};
+use crate::look::{Look, NEAR, body};
+
 use crate::shortcut;
 use crate::state::State;
 
@@ -87,18 +88,4 @@ pub fn switch_shortcuts(state: &State, look: &Look) -> El {
         .on_press(|state: &mut State| state.toggle_recording(SECOND, false));
     let first = row().grow(1.0).child(first);
     row().w_full().gap(4.0).child(first).child(add)
-}
-
-fn small_button(sign: &'static str, name: &'static str, look: &Look) -> El {
-    row()
-        .role("button")
-        .label(name)
-        .help(name)
-        .focusable(true)
-        .size(CONTROL, CONTROL)
-        .center()
-        .radius(CONTROL_CORNER)
-        .hover(look.kit.c.hover)
-        .press(look.kit.c.pressed)
-        .child(text(sign).font(caption()).color(look.quiet).a11y_hidden())
 }

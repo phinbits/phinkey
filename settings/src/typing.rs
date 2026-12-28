@@ -3,8 +3,9 @@
 use rune::{El, text_input};
 use serde_json::json;
 
+use crate::controls::segments;
 use crate::look::{CORNER, INSET, Look, body};
-use crate::parts::{Check, columns, group, section, segments, stacked, thirds};
+use crate::parts::{Check, columns, group, section, stacked, thirds};
 use crate::shortcut_field::{ShortcutField, switch_shortcuts};
 use crate::state::State;
 

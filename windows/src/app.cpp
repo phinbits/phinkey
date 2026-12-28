@@ -33,7 +33,8 @@ std::wstring other_keyboard() {
 }  // namespace
 
 App::App(const std::wstring &settings_path)
-    : core_(narrow(settings_path), problem_),
+    : settings_path_(settings_path),
+      core_(narrow(settings_path), problem_),
       file_(narrow(settings_path)),
       log_(log_path(settings_path)),
       icons_(core_),
@@ -51,9 +52,7 @@ App::App(const std::wstring &settings_path)
                          log_.write("hook lost, error " + std::to_string(error));
                          PostMessageW(window_, kHookLost, error, 0);
                        },
-                       [this] { log_.write("hook renewed"); }}),
-      settings_({core_, [this] { settings_changed(); }, settings_path,
-                 [this](bool recording) { router_.set_paused(recording); }}) {
+                       [this] { log_.write("hook renewed"); }}) {
   log_.enable(read_flag(core_, "debug_log"));
   log_.write("start");
 }
@@ -73,7 +72,6 @@ int App::run() {
   start();
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-    if (settings_.takes(message)) continue;
     TranslateMessage(&message);
     DispatchMessageW(&message);
   }
@@ -146,7 +144,7 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       on_tray(wide, data);
       return 0;
     case kShowSettingsMessage:
-      settings_.show();
+      show_settings();
       return 0;
     case WM_COPYDATA:
       return answer_question(reinterpret_cast<HWND>(wide),
@@ -194,6 +192,8 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
 }
 
 void App::close() {
+  // Without us its window can't change anything.
+  settings_.close();
   WTSUnRegisterSessionNotification(window_);
   tray_.reset();
   PostQuitMessage(0);

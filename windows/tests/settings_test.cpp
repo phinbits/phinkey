@@ -1,12 +1,9 @@
 #include "check.h"
 #include "command_line.h"
 #include "debug_log.h"
-#include "icon_presets.h"
 #include "json.h"
-#include "macro_search.h"
 #include "settings_file.h"
 #include "settings_model.h"
-#include "shortcut_recorder.h"
 #include "temp_settings.h"
 
 #include <fstream>
@@ -34,14 +31,14 @@ void rules_and_macros_survive_odd_names() {
   const std::string name = "a \"b\"\\.exe";
   CHECK(write_app_language(core, name, AppLanguage::English).empty());
   CHECK(core.set(json_path({"apps", name, "output"}), "\"select\"").empty());
-  const std::vector<AppRule> apps = read_apps(core);
-  CHECK(apps.size() == 1 && apps[0].id == name && language_of(apps[0]) == AppLanguage::English);
-  CHECK(output_index(apps[0].output) == 3 && output_index("auto") == 0);
+  const AppRule app = read_app(core, name);
+  CHECK(app.id == name && language_of(app) == AppLanguage::English);
+  CHECK(output_index(app.output) == 3 && output_index("auto") == 0);
   CHECK(write_app_language(core, name, AppLanguage::Last).empty());
   CHECK(language_of(read_app(core, name)) == AppLanguage::Last);
   CHECK(core.set(json_path({"macros", ":->"}), json_quote("→\n\"")).empty());
-  const std::vector<Macro> macros = read_macros(core);
-  CHECK(macros.size() == 1 && macros[0].key == ":->" && macros[0].text == "→\n\"");
+  const auto macros = Json::parse(core.get(json_path({"macros"})));
+  CHECK(macros && macros->find(":->") && macros->find(":->")->text == "→\n\"");
   CHECK(core.set(json_path({"icon", "english", "value"}), "\"EN\"").empty());
   CHECK(read_icon(core, false).value == "EN" && !read_icon(core, true).value.empty());
   CHECK(!core.set(json_path({"switch_hotkey"}), "\"esc\"").empty());
@@ -87,77 +84,6 @@ void settings_move_to_another_computer() {
   }
 }
 
-void recording_shortcuts() {
-  using State = ShortcutRecorder::Step::State;
-  ShortcutRecorder lone;
-  CHECK(lone.press(0xA2, 0).state == State::Going && lone.release(0xA2).shortcut == "ctrl");
-  ShortcutRecorder pair;
-  pair.press(0xA0, 0);
-  pair.press(0xA4, 0);
-  CHECK(pair.release(0xA0).state == State::Going && pair.release(0xA4).shortcut == "alt+shift");
-  ShortcutRecorder combined;
-  combined.press(0xA2, 0);
-  CHECK(combined.press(0x70, 0).state == State::Going);  // F1 types nothing
-  CHECK(combined.release(0xA2).state == State::Going);
-  combined.press(0x5B, 0);
-  CHECK(combined.press('Z', 'z').shortcut == "cmd+z");
-  CHECK(ShortcutRecorder().press(' ', ' ').shortcut == "space");
-  CHECK(ShortcutRecorder().press(0x1B, 0x1B).state == State::Cancelled);
-  CHECK(ShortcutRecorder(true).press(0x1B, 0x1B).shortcut == "esc");
-}
-
-void only_apps_the_user_set_up_are_listed() {
-  TempSettings settings;
-  std::string problem;
-  Core core(settings.path, problem);
-  CHECK(!telex_used(core));
-  // Remembered only: a language, and a pin that was taken off again.
-  CHECK(core.set(json_path({"apps", "seen.exe", "vietnamese"}), "false").empty());
-  CHECK(write_app_language(core, "unpinned.exe", AppLanguage::English).empty());
-  CHECK(write_app_language(core, "unpinned.exe", AppLanguage::Last).empty());
-  CHECK(listed_apps(read_apps(core), {}, false).empty());
-  CHECK(listed_apps(read_apps(core), {}, true).size() == 2);
-  CHECK(listed_apps(read_apps(core), {"seen.exe"}, false).size() == 1);
-  CHECK(write_app_language(core, "pinned.exe", AppLanguage::English).empty());
-  CHECK(core.set(json_path({"apps", "method.exe", "method"}), "\"telex\"").empty());
-  CHECK(core.set(json_path({"apps", "capitals.exe", "no_capitals"}), "true").empty());
-  CHECK(core.set(json_path({"apps", "output.exe", "output"}), "\"select\"").empty());
-  CHECK(core.set(json_path({"apps", "delay.exe", "delay_ms"}), "5").empty());
-  CHECK(listed_apps(read_apps(core), {}, false).size() == 5);
-  CHECK(telex_used(core));  // by one app, though the settings say VNI
-}
-
-void macros_are_searched_without_marks() {
-  const Macro macro{"vn", "Đất nước\nViệt Nam"};
-  for (const char *found : {"", "VN", "dat nuoc", "ĐẤT", "nuoc viet", "vie\u0323t"}) {
-    CHECK(matches_search(macro, found));
-  }
-  CHECK(!matches_search(macro, "vietnam"));
-}
-
-void macro_names_never_replace_another() {
-  const std::vector<Macro> macros{{"vn", "Việt Nam"}, {"ko", "không"}};
-  for (const char *bad : {"", "a b", "a\t", "a\n", "a\u00a0b", "a\u3000"}) {
-    CHECK(check_macro_name(bad, "", macros) == NameProblem::Invalid);
-  }
-  CHECK(check_macro_name("vn", "", macros) == NameProblem::Taken);
-  CHECK(check_macro_name("vn", "ko", macros) == NameProblem::Taken);
-  CHECK(check_macro_name("vn", "vn", macros) == NameProblem::None);
-  CHECK(check_macro_name("VN", "", macros) == NameProblem::None);  // the core tells them apart
-}
-
-void ready_made_icons_are_recognised() {
-  TempSettings settings;
-  std::string problem;
-  Core core(settings.path, problem);
-  CHECK(uses_preset(core, icon_presets()[0]));  // the icons VKey starts with
-  for (const IconPreset &preset : icon_presets()) {
-    CHECK(write_preset(core, preset).empty() && uses_preset(core, preset));
-  }
-  CHECK(core.set(json_path({"icon", "english", "value"}), "\"EN\"").empty());
-  for (const IconPreset &preset : icon_presets()) CHECK(!uses_preset(core, preset));
-}
-
 void the_debug_log_stays_small() {
   TempSettings settings;
   const std::filesystem::path path = settings.path;
@@ -180,14 +106,9 @@ void the_debug_log_stays_small() {
 
 void settings_tests() {
   settings_move_to_another_computer();
-  recording_shortcuts();
   the_debug_log_stays_small();
   json();
   rules_and_macros_survive_odd_names();
   saving();
   small_parsers();
-  only_apps_the_user_set_up_are_listed();
-  macros_are_searched_without_marks();
-  macro_names_never_replace_another();
-  ready_made_icons_are_recognised();
 }

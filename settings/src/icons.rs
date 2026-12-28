@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::platform::Platform;
 
 /// A background that takes the colour of the bar.
-const AUTOMATIC: &str = "auto";
+pub const AUTOMATIC: &str = "auto";
 
 #[derive(Clone, Copy)]
 pub struct Icon {

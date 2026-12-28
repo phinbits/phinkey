@@ -1,8 +1,5 @@
 #include "settings_model.h"
 
-#include "json.h"
-
-#include <algorithm>
 #include <charconv>
 
 namespace vkey {
@@ -52,55 +49,22 @@ std::string read_text(const Core &core, const char *name) {
   return read(core, json_path({name})).text;
 }
 
+IconStyle icon_of(const Json &object) {
+  return {text_of(object, "kind"), text_of(object, "value"), text_of(object, "foreground"),
+          text_of(object, "background"), flag_of(object, "outline")};
+}
+
 IconStyle read_icon(const Core &core, bool vietnamese) {
-  const Json icon = read(core, json_path({"icon", vietnamese ? "vietnamese" : "english"}));
-  return {text_of(icon, "kind"), text_of(icon, "value"), text_of(icon, "foreground"),
-          text_of(icon, "background"), flag_of(icon, "outline")};
+  return icon_of(read(core, json_path({"icon", vietnamese ? "vietnamese" : "english"})));
 }
 
 AppRule read_app(const Core &core, const std::string &id) {
   return rule_of(id, read(core, json_path({"apps", id})));
 }
 
-std::vector<AppRule> read_apps(const Core &core) {
-  std::vector<AppRule> apps;
-  for (const Json::Member &member : read(core, json_path({"apps"})).members) {
-    apps.push_back(rule_of(member.key, member.value));
-  }
-  return apps;
-}
-
-std::vector<Macro> read_macros(const Core &core) {
-  std::vector<Macro> macros;
-  for (const Json::Member &member : read(core, json_path({"macros"})).members) {
-    macros.push_back({member.key, member.value.text});
-  }
-  return macros;
-}
-
 AppLanguage language_of(const AppRule &rule) {
   if (!rule.pinned || !rule.vietnamese) return AppLanguage::Last;
   return *rule.vietnamese ? AppLanguage::Vietnamese : AppLanguage::English;
-}
-
-bool is_customised(const AppRule &rule) {
-  return language_of(rule) != AppLanguage::Last || !rule.method.empty() || rule.no_capitals ||
-         rule.output != "auto" || rule.delay_ms != 0;
-}
-
-std::vector<AppRule> listed_apps(const std::vector<AppRule> &apps, const std::set<std::string> &kept,
-                                 bool all) {
-  std::vector<AppRule> listed;
-  std::ranges::copy_if(apps, std::back_inserter(listed), [&](const AppRule &app) {
-    return all || is_customised(app) || kept.contains(app.id);
-  });
-  return listed;
-}
-
-bool telex_used(const Core &core) {
-  return read_text(core, "method") == "telex" ||
-         std::ranges::any_of(read_apps(core),
-                             [](const AppRule &app) { return app.method == "telex"; });
 }
 
 std::string write_flag(Core &core, const char *name, bool value) {

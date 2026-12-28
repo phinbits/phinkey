@@ -3,7 +3,7 @@
 use rune::{Color, El, TextStyle, col, row, text};
 
 use crate::icons::{Icon, Preset};
-use crate::look::{CORNER, Look, NEAR, caption};
+use crate::look::{CORNER, Look, NEAR, caption, paint};
 use crate::state::State;
 
 /// One of the ready-made pairs. The one in use has a frame.
@@ -59,11 +59,4 @@ fn icon(icon: Icon, look: &Look) -> El {
             .fill(paint(colour).unwrap_or(look.text))
             .child(letters(Color::WHITE, 12.0)),
     }
-}
-
-/// "#RRGGBB", as the settings hold it.
-fn paint(colour: &str) -> Option<Color> {
-    u32::from_str_radix(colour.strip_prefix('#')?, 16)
-        .ok()
-        .map(Color::srgb)
 }

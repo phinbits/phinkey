@@ -1,4 +1,4 @@
-// How app rules are named in the tray menu and in the settings window.
+// How app rules are named in the tray menu.
 #pragma once
 
 #include "strings.h"

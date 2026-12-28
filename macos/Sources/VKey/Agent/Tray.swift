@@ -2,7 +2,6 @@ import AppKit
 
 protocol TrayActions: AnyObject {
     func languageSwitched()
-    func openSettings(_ tab: SettingsTab?)
     func changeRule(_ path: [String], _ value: Any)
 }
 
@@ -79,10 +78,7 @@ final class Tray: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         addTypingOptions(to: menu)
         menu.addItem(.separator())
-        add(to: menu, "Cài đặt…") { [weak self] in self?.actions.openSettings(nil) }
-        if SettingsTrial.isThere {
-            add(to: menu, "Cài đặt (bản thử Rune)…") { SettingsTrial.show { Alert.show("Không mở được cửa sổ cài đặt", $0) } }
-        }
+        add(to: menu, "Cài đặt…") { SettingsProcess.show() }
         menu.addItem(.separator())
         add(to: menu, "Thoát \(appName)") { NSApp.terminate(nil) }
     }
@@ -103,7 +99,7 @@ final class Tray: NSObject, NSMenuDelegate {
         addOption("Kiểm tra chính tả", "spell_check", true)
         addOption("Tự động khôi phục với từ sai", "restore_misspelt", isOn("spell_check"))
         addOption("Bật gõ tắt", "macros_enabled", true)
-        add(to: menu, "Bảng gõ tắt…") { [weak self] in self?.actions.openSettings(.macros) }
+        add(to: menu, "Bảng gõ tắt…") { SettingsProcess.show(.macros) }
     }
 
     private func setVietnamese(_ vietnamese: Bool) {

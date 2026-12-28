@@ -33,7 +33,8 @@ for source in "${sources[@]}"; do linked+=("$objects/$(basename "$source" .cpp).
 x86_64-w64-mingw32-g++ -municode -mwindows -static -s \
   -Wl,--gc-sections -Wl,--dynamicbase -Wl,--high-entropy-va -Wl,--nxcompat \
   "${linked[@]}" "$root/target/$target/release/libvkey_core.a" \
-  -lcomctl32 -lcomdlg32 -lgdiplus -lole32 -lshell32 -luuid -luxtheme -lwtsapi32 \
+  -lgdiplus -lole32 -lshell32 -luuid -luxtheme -lwtsapi32 \
   -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization \
   -o "$out/$app_file.exe"
+"$root/settings/build.sh" windows "$out/VNKeySettings.exe"
 echo "$out/$app_file.exe"

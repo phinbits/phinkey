@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Lets the settings window read and change what the agent owns, over a local message port.
 final class SettingsServer {
@@ -55,18 +55,50 @@ final class SettingsServer {
             tap.setPaused(try part(message, "value"))
             return true
         case "status":
-            return ["trusted": health.isTrusted, "problem": health.state.explanation ?? ""] as [String: Any]
+            return status()
         case "ask_permission":
             health.askForPermission()
             return true
         case "show":
-            SettingsProcess.show { Alert.show("Không mở được cửa sổ cài đặt", $0) }
+            SettingsProcess.show()
             return true
+        case "import_settings":
+            let settings: [String: Any] = try part(message, "value")
+            // The core gives what is missing its default, so anything else would reset everything.
+            guard settings["macros"] is [String: Any] else { throw CoreError(errorDescription: "Tệp này không phải là cài đặt của \(appName).") }
+            try core.set([], settings)
+        case "show_log":
+            NSWorkspace.shared.activateFileViewerSelecting([Log.file])
+            return true
+        case "draw_icon":
+            return try drawIcon(try part(message, "value"))
+        case "describe_apps":
+            return InstalledApp.describe(try part(message, "value"))
+        case "app_id":
+            return try InstalledApp.id(at: try part(message, "value"))
         default:
             throw CoreError(errorDescription: "Lệnh lạ: \(command).")
         }
         onChange()
         return true
+    }
+
+    private func status() -> [String: Any] {
+        var status: [String: Any] = [
+            "trusted": health.isTrusted, "problem": health.state.explanation ?? "",
+            "has_log": FileManager.default.fileExists(atPath: Log.file.path),
+        ]
+        status["tab"] = SettingsProcess.takeRequest()
+        return status
+    }
+
+    private func drawIcon(_ request: [String: Any]) throws -> Any {
+        let isLight = request["light"] as? Bool ?? false
+        let icon = IconRenderer.preview(IconStyle(request["style"]), onLight: isLight)
+        guard let picture = icon.picture(height: request["size"] as? Int ?? 36) else {
+            throw CoreError(errorDescription: "Không vẽ được biểu tượng.")
+        }
+        return picture
     }
 
     private func part<T>(_ message: [String: Any], _ name: String) throws -> T {
@@ -75,18 +107,18 @@ final class SettingsServer {
     }
 }
 
-/// The other end, used by the settings window and by a second copy of the app.
+/// The other end, used by a second copy of the app.
 struct SettingsClient {
     static var isAgentRunning: Bool {
         CFMessagePortCreateRemote(nil, SettingsServer.portName as CFString) != nil
     }
 
     @discardableResult
-    func call(_ command: String, path: [String] = [], value: Any = NSNull()) throws -> Any {
+    func call(_ command: String) throws -> Any {
         guard let port = CFMessagePortCreateRemote(nil, SettingsServer.portName as CFString) else {
             throw CoreError(errorDescription: "\(appName) chưa chạy. Hãy mở lại \(appName).")
         }
-        let message = JSON.text(["command": command, "path": path, "value": value])
+        let message = JSON.text(["command": command])
         var reply: Unmanaged<CFData>?
         let status = CFMessagePortSendRequest(
             port, 0, Data(message.utf8) as CFData, 2, 5, CFRunLoopMode.defaultMode.rawValue, &reply)

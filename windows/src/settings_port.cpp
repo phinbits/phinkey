@@ -1,9 +1,7 @@
 #include "settings_port.h"
 
 #include "core.h"
-#include "process_info.h"
 
-#include <filesystem>
 #include <optional>
 #include <string_view>
 
@@ -44,28 +42,6 @@ LRESULT answer_question(HWND asker, const COPYDATASTRUCT &copy, const Answer &an
   SendMessageTimeoutW(asker, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&reply), SMTO_ABORTIFHUNG,
                       kReplyTimeoutMs, nullptr);
   return TRUE;
-}
-
-std::wstring settings_trial_path() {
-  const std::filesystem::path path =
-      std::filesystem::path(own_path()).replace_filename(L"VNKeySettings.exe");
-  std::error_code ignored;
-  return std::filesystem::exists(path, ignored) ? path.wstring() : std::wstring();
-}
-
-std::wstring start_settings_trial() {
-  std::wstring command = L"\"" + settings_trial_path() + L"\"";
-  STARTUPINFOW start{};
-  start.cb = sizeof start;
-  PROCESS_INFORMATION process{};
-  if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start,
-                      &process)) {
-    return error_text(GetLastError());
-  }
-  AllowSetForegroundWindow(process.dwProcessId);
-  CloseHandle(process.hThread);
-  CloseHandle(process.hProcess);
-  return {};
 }
 
 }  // namespace vkey

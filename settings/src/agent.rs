@@ -2,24 +2,43 @@
 
 use serde_json::Value;
 
+#[cfg(test)]
+#[path = "agent_fake.rs"]
+mod fake;
 #[cfg_attr(target_os = "macos", path = "agent_mac.rs")]
 #[cfg_attr(windows, path = "agent_windows.rs")]
+#[cfg_attr(test, allow(dead_code))]
 mod port;
+#[cfg(test)]
+use fake as asked;
+#[cfg(not(test))]
+use port as asked;
 
 /// What VNKey holds now, and why it can't type, if it can't.
 pub struct Reading {
     pub settings: Value,
     pub problem: String,
+    /// Whether macOS lets VNKey type.
+    pub is_trusted: bool,
+    /// The tab the menu asked for since the last reading.
+    pub wanted_tab: Option<String>,
+    pub has_log: bool,
 }
 
 pub fn read() -> Result<Reading, String> {
-    let settings = call("get", &[], &Value::Null)?;
+    let settings = ask("get", &Value::Null)?;
     if !settings.is_object() {
         return Err("VNKey gửi cài đặt không đọc được.".into());
     }
-    let status = call("status", &[], &Value::Null)?;
-    let problem = status["problem"].as_str().unwrap_or_default().to_owned();
-    Ok(Reading { settings, problem })
+    let status = ask("status", &Value::Null)?;
+    let text = |name: &str| status[name].as_str().map(str::to_owned);
+    Ok(Reading {
+        settings,
+        problem: text("problem").unwrap_or_default(),
+        is_trusted: status["trusted"] != false,
+        wanted_tab: text("tab"),
+        has_log: status["has_log"] == true,
+    })
 }
 
 pub fn set(path: &[&str], value: &Value) -> Result<(), String> {
@@ -28,11 +47,16 @@ pub fn set(path: &[&str], value: &Value) -> Result<(), String> {
 
 /// While a shortcut is recorded, VNKey must leave the keys alone.
 pub fn set_recording(on: bool) -> Result<(), String> {
-    call("recording", &[], &Value::Bool(on)).map(drop)
+    ask("recording", &Value::Bool(on)).map(drop)
+}
+
+/// For everything that isn't about one setting.
+pub fn ask(command: &str, value: &Value) -> Result<Value, String> {
+    call(command, &[], value)
 }
 
 fn call(command: &str, path: &[&str], value: &Value) -> Result<Value, String> {
-    answer(&port::ask(command, path, value)?)
+    answer(&asked::ask(command, path, value)?)
 }
 
 /// Every answer is an object with either a "value" or an "error".

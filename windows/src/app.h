@@ -6,6 +6,7 @@
 #include "foreground.h"
 #include "hook_thread.h"
 #include "icon_cache.h"
+#include "json.h"
 #include "key_router.h"
 #include "output_queue.h"
 #include "settings_file.h"
@@ -52,7 +53,11 @@ class App {
   void restart_elevated();
 
   std::string answer(const Question &question);
+  std::string status();
   std::string change(const Question &question);
+  std::string import_settings(const std::string &settings);
+  std::string draw_for_window(const Json &request);
+  void show_settings(const std::string &tab = {});
   void record_for_window(bool recording);
 
   void settings_changed();
@@ -62,6 +67,7 @@ class App {
   void save();
   void report(const std::string &problem);
 
+  const std::wstring settings_path_;
   std::string problem_;
   Core core_;
   SettingsFile file_;

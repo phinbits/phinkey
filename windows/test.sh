@@ -12,8 +12,8 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 "$here/app_name.sh" "$scratch"
 
-portable=(command_line core debug_log edit_plan icon_presets json key_router macro_search modifiers
-  output_queue settings_file settings_model shortcut_recorder)
+portable=(command_line core debug_log edit_plan json key_router modifiers output_queue settings_file
+  settings_model)
 sources=()
 for name in "${portable[@]}"; do sources+=("$here/src/$name.cpp"); done
 

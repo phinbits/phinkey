@@ -1,16 +1,47 @@
 //! A copy of the settings for the window. Every change goes to VNKey first.
 
-use rune::{Key, KeyEvent, TextEdit, Tx};
+use std::path::PathBuf;
+
+use rune::{FileDialogResult, Key, KeyEvent, TextEdit, Tx};
 use serde_json::{Value, json};
 
 use crate::agent::{self, Reading};
+use crate::apps::{self, Apps};
+use crate::icon_editor::{self, IconEditor};
+use crate::macros::{self, Macros};
 use crate::platform::Platform;
 use crate::shortcut::{Recorder, Step};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Typing,
+    Macros,
+    Apps,
     System,
+}
+
+impl Tab {
+    /// As the menu calls it.
+    fn named(name: &str) -> Option<Tab> {
+        match name {
+            "typing" => Some(Tab::Typing),
+            "macros" => Some(Tab::Macros),
+            "apps" => Some(Tab::Apps),
+            "system" => Some(Tab::System),
+            _ => None,
+        }
+    }
+}
+
+/// How the last thing the user did turned out.
+pub struct Message {
+    pub text: String,
+    pub is_problem: bool,
+}
+
+/// What goes on only after a yes.
+pub enum Waiting {
+    Import(Value),
 }
 
 pub struct State {
@@ -18,35 +49,79 @@ pub struct State {
     pub platform: Platform,
     pub recorder: Recorder,
     pub sample: TextEdit,
-    /// Why the last change failed, or why VNKey can't type.
+    pub macros: Macros,
+    pub apps: Apps,
+    pub icon: IconEditor,
+    /// Why VNKey can't type.
     pub problem: String,
+    pub is_trusted: bool,
+    pub has_log: bool,
+    pub is_first_start: bool,
+    pub message: Option<Message>,
+    pub waiting: Option<Waiting>,
     settings: Value,
 }
 
 impl State {
     pub fn new() -> State {
-        let mut state = State {
+        // A picture shows the same whether VNKey runs or not.
+        if rune::is_headless() {
+            return State::sample();
+        }
+        let mut state = State::empty();
+        for argument in std::env::args() {
+            if let Some(tab) = argument.strip_prefix("--tab=").and_then(Tab::named) {
+                state.tab = tab;
+            }
+            state.is_first_start |= argument == "--welcome";
+        }
+        state.take(agent::read());
+        apps::learn(&mut state);
+        state
+    }
+
+    fn empty() -> State {
+        State {
             tab: Tab::Typing,
             platform: Platform::current(),
             recorder: Recorder::default(),
             sample: TextEdit::default(),
+            macros: Macros::default(),
+            apps: Apps::default(),
+            icon: IconEditor::default(),
             problem: String::new(),
+            is_trusted: true,
+            has_log: false,
+            is_first_start: false,
+            message: None,
+            waiting: None,
             settings: Value::Null,
-        };
-        // A picture shows the same whether VNKey runs or not.
-        if rune::is_headless() {
-            state.settings = json!({"method": "vni", "switch_hotkey": "ctrl+shift", "free_marking": true,
-                "spell_check": true, "restore_misspelt": true, "lock_badge": true, "start_at_login": true,
-                "modern_tone": true, "telex_w": true, "start_vietnamese": true,
-                "icon": crate::icons::presets(Platform::Mac)[0].json()});
-        } else {
-            state.take(agent::read());
         }
-        state
+    }
+
+    /// For pictures and tests.
+    pub fn sample() -> State {
+        let settings = json!({"method": "vni", "switch_hotkey": "ctrl+shift", "free_marking": true,
+            "spell_check": true, "restore_misspelt": true, "lock_badge": true, "start_at_login": true,
+            "modern_tone": true, "telex_w": true, "start_vietnamese": true, "per_app_memory": true,
+            "macros_enabled": true, "macros_in_english": true,
+            "macros": {"cty": "Công ty Trách nhiệm hữu hạn Một thành viên Thương mại và Dịch vụ Sao Mai",
+                "ko": "không", "sdt": "số điện thoại\n0900 000 000", "vn": "Việt Nam"},
+            "apps": {"com.google.chrome": {"vietnamese": true, "pinned": true, "method": "telex", "output": "guard"},
+                "com.googlecode.iterm2": {"vietnamese": false, "pinned": true},
+                "com.example.old": {"vietnamese": false, "pinned": true},
+                "com.apple.notes": {"vietnamese": true, "pinned": false}},
+            "icon": crate::icons::presets(Platform::Mac)[0].json()});
+        State {
+            settings,
+            ..State::empty()
+        }
     }
 
     pub fn show(&mut self, tab: Tab) {
         self.stop_recording();
+        icon_editor::save_typed(self);
+        self.message = None;
         self.tab = tab;
     }
 
@@ -65,13 +140,59 @@ impl State {
 
     /// Returns whether anything shown has changed.
     pub fn take(&mut self, read: Result<Reading, String>) -> bool {
-        let (settings, problem) = match read {
-            Ok(Reading { settings, problem }) => (settings, problem),
-            Err(problem) => (self.settings.clone(), problem),
+        let read = match read {
+            Ok(read) => read,
+            Err(problem) => {
+                let changed = problem != self.problem;
+                self.problem = problem;
+                return changed;
+            }
         };
-        let changed = settings != self.settings || problem != self.problem;
-        (self.settings, self.problem) = (settings, problem);
+        let wanted = read.wanted_tab.as_deref().and_then(Tab::named);
+        if let Some(tab) = wanted {
+            self.show(tab);
+        }
+        let changed = wanted.is_some()
+            || read.settings != self.settings
+            || (&read.problem, read.is_trusted, read.has_log)
+                != (&self.problem, self.is_trusted, self.has_log);
+        (self.settings, self.problem) = (read.settings, read.problem);
+        (self.is_trusted, self.has_log) = (read.is_trusted, read.has_log);
         changed
+    }
+
+    /// Everything that comes from VNKey, a moment after it changed there.
+    pub fn follow(&mut self, read: Result<Reading, String>) -> bool {
+        let changed = self.take(read);
+        let learned = apps::learn(self);
+        icon_editor::refresh(self) || learned || changed
+    }
+
+    pub fn all(&self) -> &Value {
+        &self.settings
+    }
+
+    pub fn tell(&mut self, text: impl Into<String>) {
+        self.message = Some(Message {
+            text: text.into(),
+            is_problem: false,
+        });
+    }
+
+    pub fn fail(&mut self, text: impl Into<String>) {
+        self.message = Some(Message {
+            text: text.into(),
+            is_problem: true,
+        });
+    }
+
+    /// The file chosen in the system's window, if one was.
+    pub fn picked(&mut self, answer: FileDialogResult) -> Option<PathBuf> {
+        self.message = None;
+        answer.unwrap_or_else(|problem| {
+            self.fail(format!("Không mở được cửa sổ chọn tệp: {problem}"));
+            None
+        })
     }
 
     pub fn is_on(&self, name: &str) -> bool {
@@ -96,10 +217,33 @@ impl State {
     }
 
     pub fn set(&mut self, name: &str, value: Value) {
-        let done = agent::set(&[name], &value);
+        self.change(&[name], value);
+    }
+
+    /// Returns whether VNKey took it.
+    pub fn change(&mut self, path: &[&str], value: Value) -> bool {
+        self.message = None;
+        let done = agent::set(path, &value);
         self.take(agent::read());
-        if let Err(problem) = done {
-            self.problem = problem;
+        done.map_err(|problem| self.fail(problem)).is_ok()
+    }
+
+    pub fn import_macros(&mut self, text: &str) -> Result<u64, String> {
+        let count = agent::ask("import_macros", &json!(text))?;
+        self.take(agent::read());
+        Ok(count.as_u64().unwrap_or(0))
+    }
+
+    /// The user said yes.
+    pub fn go_on(&mut self) {
+        let Some(Waiting::Import(settings)) = self.waiting.take() else {
+            return;
+        };
+        let done = agent::ask("import_settings", &settings);
+        self.follow(agent::read());
+        match done {
+            Ok(_) => self.tell("Đã nhập cài đặt."),
+            Err(problem) => self.fail(problem),
         }
     }
 
@@ -115,14 +259,14 @@ impl State {
         }
         match agent::set_recording(true) {
             Ok(()) => self.recorder.start(field, allows_escape),
-            Err(problem) => self.problem = problem,
+            Err(problem) => self.fail(problem),
         }
     }
 
     fn stop_recording(&mut self) -> Option<&'static str> {
         let field = self.recorder.stop()?;
         if let Err(problem) = agent::set_recording(false) {
-            self.problem = problem;
+            self.fail(problem);
         }
         Some(field)
     }
@@ -130,7 +274,12 @@ impl State {
     /// Sees every key before the controls do.
     pub fn on_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         if !self.recorder.is_recording() {
-            return false;
+            // Windows has Alt+F4 for this.
+            if self.platform == Platform::Mac && event.is_command('w') {
+                tx.close_window();
+                return true;
+            }
+            return matches!(event.key, Key::Escape) && macros::cancel(self);
         }
         match self.recorder.take(event, tx.key_base()) {
             Step::Going => {}
@@ -150,8 +299,12 @@ impl State {
     }
 
     pub fn on_focus(&mut self, focused: bool, _: &mut Tx) {
-        if !focused {
+        if focused && !rune::is_headless() {
+            // The menu may have asked for a tab.
+            self.follow(agent::read());
+        } else {
             self.stop_recording();
+            icon_editor::save_typed(self);
         }
     }
 }

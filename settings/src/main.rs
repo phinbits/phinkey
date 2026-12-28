@@ -1,12 +1,21 @@
-//! The Gõ and Hệ thống tabs of VNKey's settings, drawn by Rune on macOS and Windows. A trial: it shows and
-//! changes the real settings of the running VNKey, which owns the file.
+//! VNKey's settings window, drawn by Rune on macOS and Windows. It shows and changes the settings of the
+//! running VNKey, which owns the file.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod agent;
+mod app_rule;
+mod apps;
+mod controls;
+mod files;
+mod icon_editor;
+mod icon_view;
 mod icons;
 mod look;
+mod macro_list;
+mod macros;
 mod page;
 mod parts;
+mod picture;
 mod platform;
 mod preset_tile;
 mod shortcut;
@@ -14,6 +23,8 @@ mod shortcut_field;
 mod state;
 mod system;
 mod typing;
+#[cfg(test)]
+mod window_tests;
 
 use std::time::Duration;
 
@@ -35,12 +46,28 @@ fn main() {
             ("recording", |s| s.recorder.start("switch_hotkey", false)),
             ("telex", State::show_telex),
             ("system", |s| s.show(state::Tab::System)),
+            ("macros", |s| {
+                s.show(state::Tab::Macros);
+                macros::show_editor(s);
+            }),
+            ("apps", |s| {
+                s.show(state::Tab::Apps);
+                apps::show_sample(s);
+            }),
+            ("icon", |s| {
+                s.show(state::Tab::System);
+                icon_editor::show_open(s);
+            }),
+            ("welcome", |s| {
+                (s.is_first_start, s.is_trusted) = (true, false);
+                s.problem = "VNKey cần quyền Trợ năng (Accessibility) để gõ tiếng Việt".into();
+            }),
             ("problem", |s| {
                 s.problem = "VNKey chưa chạy. Hãy mở lại VNKey.".into()
             }),
         ],
         ..AppSpec::new(
-            "Cài đặt VNKey (bản thử)",
+            "Cài đặt VNKey",
             (page::WIDTH, 560.0),
             State::new,
             page::view,
@@ -62,10 +89,17 @@ fn main() {
 
 /// The menu and typing change settings too.
 fn follow(handle: AppHandle<State>) {
+    if rune::is_headless() {
+        return;
+    }
     std::thread::spawn(move || {
         loop {
             let read = agent::read();
-            handle.update_if(move |state, _| state.take(read));
+            // Asked for again while minimised.
+            if read.as_ref().is_ok_and(|read| read.wanted_tab.is_some()) {
+                handle.focus();
+            }
+            handle.update_if(move |state, _| state.follow(read));
             std::thread::sleep(REFRESH);
         }
     });

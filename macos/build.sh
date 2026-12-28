@@ -19,6 +19,8 @@ for key value in CFBundleName $app_name CFBundleExecutable $app_file \
   plutil -insert $key -string $value $app/Contents/Info.plist
 done
 cp macos/.build/release/VKey $app/Contents/MacOS/$app_file
+settings/build.sh mac $app/Contents/MacOS/VNKeySettings
+macos/sign.sh $app/Contents/MacOS/VNKeySettings
 macos/sign.sh $app
-codesign --verify --strict $app
+codesign --verify --strict --deep $app
 print "built $PWD/$app"

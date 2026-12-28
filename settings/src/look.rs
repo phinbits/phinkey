@@ -18,6 +18,7 @@ pub const TALL_ROW: f32 = 36.0;
 pub const CORNER: f32 = 8.0;
 
 pub struct Look {
+    pub dark: bool,
     pub kit: Kit,
     pub page: Color,
     pub group: Color,
@@ -26,6 +27,8 @@ pub struct Look {
     pub quiet: Color,
     pub accent: Color,
     pub control_edge: Color,
+    /// The accent, when it is the colour of a text.
+    pub link: Color,
 }
 
 impl Look {
@@ -57,6 +60,8 @@ impl Look {
             ..CheckboxColors::kit(&kit)
         });
         Look {
+            dark,
+            link: Color::srgb(if dark { 0x7FB0FF } else { 0x0A64D6 }),
             kit,
             page,
             group,
@@ -67,6 +72,14 @@ impl Look {
             control_edge,
         }
     }
+}
+
+/// "#RRGGBB", as the settings hold it.
+pub fn paint(colour: &str) -> Option<Color> {
+    let digits = colour
+        .strip_prefix('#')
+        .filter(|digits| digits.len() == 6)?;
+    u32::from_str_radix(digits, 16).ok().map(Color::srgb)
 }
 
 pub fn body() -> TextStyle {
@@ -99,6 +112,7 @@ mod tests {
                 (look.text, look.page),
                 (look.quiet, look.group),
                 (look.quiet, look.page),
+                (look.link, look.group),
                 (Color::WHITE, look.accent),
             ] {
                 assert!(

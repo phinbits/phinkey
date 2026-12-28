@@ -1,5 +1,5 @@
-# A trial of the settings window in Rune, shared by macOS and Windows. A workspace of its own, so that
-# nothing else has to download or build Rune.
+# The settings window, shared by macOS and Windows. A workspace of its own, so that testing the core
+# doesn't download or build Rune.
 [workspace]
 
 [package]
@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 # Pre-release: bump the rev on purpose, never to a branch. The same rev as Sysbeat.
-rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "text-full", "text-edit", "accessibility", "cpu-boot", "desktop-shell", "metal-backend"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "text-full", "text-edit", "accessibility", "cpu-boot", "desktop-shell", "native-file-dialog", "virtual-list", "metal-backend"] }
 rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
 serde_json = "1"
 
@@ -21,8 +21,10 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphic
 # Lets a debug build draw itself to a picture, with Rune's `--snap`.
 snap = ["rune/default"]
 
+# Almost all of the program is Rune, so these halve it.
 [profile.release]
-lto = "thin"
+opt-level = "z"
+lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"

@@ -3,11 +3,10 @@
 use rune::{Color, El, col, el, row, spacer, text};
 use rune_kit_core::Checkbox;
 
+use crate::controls::{CONTROL, CONTROL_CORNER};
 use crate::look::{APART, CORNER, INSET, Look, NEAR, ROW, TALL_ROW, body, heading};
 use crate::state::{State, Tab};
 
-pub const CONTROL: f32 = 24.0;
-pub const CONTROL_CORNER: f32 = 6.0;
 /// How far an option moves in under the one it needs.
 const INDENT: f32 = 20.0;
 
@@ -117,17 +116,14 @@ impl Check {
 
     pub fn build(self, state: &State, look: &Look) -> El {
         let setting = self.setting;
-        let check = Checkbox::new(state.is_on(setting))
-            .label(self.title)
-            .gap(NEAR)
-            .disabled(!self.enabled)
-            .on_toggle(move |state: &mut State| state.toggle(setting))
-            .build(&look.kit)
-            .key(setting)
-            .help(self.help)
-            // The whole row can be clicked.
-            .w_full()
-            .h(ROW);
+        let check = tick(
+            setting,
+            self.title,
+            state.is_on(setting),
+            look,
+            move |state| state.toggle(setting),
+        );
+        let check = check.disabled(!self.enabled).help(self.help);
         row()
             .w_full()
             .h(ROW)
@@ -142,7 +138,12 @@ impl Check {
 /// The parts of the window. The one shown stands on a surface.
 pub fn tabs(shown: Tab, look: &Look) -> El {
     let mut tabs = row().role("tablist").label("Các mục cài đặt").gap(4.0);
-    for (tab, name) in [(Tab::Typing, "Gõ"), (Tab::System, "Hệ thống")] {
+    for (tab, name) in [
+        (Tab::Typing, "Gõ"),
+        (Tab::Macros, "Gõ tắt"),
+        (Tab::Apps, "Ứng dụng"),
+        (Tab::System, "Hệ thống"),
+    ] {
         let is_shown = tab == shown;
         let (fill, line, ink) = if is_shown {
             (look.group, look.line, look.text)
@@ -168,44 +169,32 @@ pub fn tabs(shown: Tab, look: &Look) -> El {
     row().w_full().center().child(tabs)
 }
 
-/// One of a few values, side by side. The one in use is filled.
-pub fn segments(
-    label: &str,
-    options: &'static [(&'static str, &'static str)],
-    chosen: &str,
+/// Says why there is nothing to list.
+pub fn empty_list(reason: &str, look: &Look) -> El {
+    let reason = text(reason.to_owned())
+        .font(body())
+        .color(look.quiet)
+        .wrap();
+    group(
+        [row().w_full().h(72.0).px(INSET).center().child(reason)],
+        look,
+    )
+}
+
+/// A box to tick, as wide as its row.
+pub fn tick(
+    key: &'static str,
+    title: &'static str,
+    is_on: bool,
     look: &Look,
-    choose: impl Fn(&mut State, &'static str) + Clone + 'static,
+    toggle: impl Fn(&mut State) + 'static,
 ) -> El {
-    let mut segments = row()
-        .role("radiogroup")
-        .label(label.to_owned())
-        .h(CONTROL)
-        .radius(CONTROL_CORNER)
-        .border(1.0, look.control_edge)
-        .padding(2.0);
-    for (name, value) in options {
-        let is_chosen = *value == chosen;
-        let (fill, ink) = if is_chosen {
-            (look.accent, Color::WHITE)
-        } else {
-            (Color::TRANSPARENT, look.text)
-        };
-        let choose = choose.clone();
-        let segment = row()
-            .key(*value)
-            .role("radio")
-            .label(*name)
-            .checked(is_chosen)
-            .focusable(true)
-            .h(CONTROL - 4.0)
-            .grow(1.0)
-            .px(NEAR)
-            .center()
-            .radius(CONTROL_CORNER - 2.0)
-            .fill(fill)
-            .on_press(move |state: &mut State| choose(state, value))
-            .child(text(*name).font(body()).color(ink).a11y_hidden());
-        segments = segments.child(segment);
-    }
-    segments
+    Checkbox::new(is_on)
+        .label(title)
+        .gap(NEAR)
+        .on_toggle(toggle)
+        .build(&look.kit)
+        .key(key)
+        .w_full()
+        .h(ROW)
 }

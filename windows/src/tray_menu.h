@@ -16,7 +16,6 @@ enum MenuCommand : UINT {
   kMenuMacros,
   kMenuMacroTable,
   kMenuSettings,
-  kMenuSettingsTrial,
   kMenuElevate,
   kMenuQuit,
   kMenuLanguage = 100,  // plus an AppLanguage
@@ -30,7 +29,6 @@ struct MenuState {
   bool spell_check = false;
   bool restore_misspelt = false;
   bool macros = false;
-  bool settings_trial = false;  // whether that program is there
   std::wstring blocked_by;  // the app in front that we can't type in, or empty
   AppRule app;  // no rule is offered when its id is empty
 };
