@@ -21,6 +21,7 @@ class GeneralPage : public Page {
   void show_settings();
   void show_spelling();
   void show_presets();
+  void show_example();
   void choose_method(int id);
   void set_start_at_login();
   void choose_preset(size_t index);

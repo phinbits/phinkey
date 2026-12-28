@@ -34,6 +34,7 @@
 #define IDC_UNDO_KEY 228
 #define IDC_UNDO_CLEAR 229
 #define IDC_AUTO_SWITCH 206
+#define IDC_SAMPLE 207
 #define IDC_PRESET 230  // and one more for each further preset
 
 #define IDC_APP_MEMORY 240

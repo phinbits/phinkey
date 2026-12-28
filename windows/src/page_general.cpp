@@ -55,6 +55,14 @@ void GeneralPage::show_settings() {
   check(IDC_START_AT_LOGIN, read_flag(core, "start_at_login"));
   show_spelling();
   show_presets();
+  show_example();
+}
+
+// What to type into the field for trying the settings, in the method now in use.
+void GeneralPage::show_example() {
+  const wchar_t *example =
+      read_text(context_.core, "method") == "telex" ? S_SAMPLE_TELEX : S_SAMPLE_VNI;
+  SendMessageW(item(IDC_SAMPLE), EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(example));
 }
 
 // The options that need spell checking follow it.
@@ -97,6 +105,7 @@ void GeneralPage::on_command(int id, int code) {
 void GeneralPage::choose_method(int id) {
   finish(context_.core.set(json_path({"method"}), id == IDC_VNI ? "\"vni\"" : "\"telex\""));
   show_spelling();
+  show_example();
 }
 
 void GeneralPage::set_start_at_login() {

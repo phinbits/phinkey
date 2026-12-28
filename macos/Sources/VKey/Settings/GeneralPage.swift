@@ -4,6 +4,7 @@ import SwiftUI
 struct GeneralPage: View {
     @ObservedObject var model: SettingsModel
     @State private var isDesigningIcon = false
+    @State private var sample = ""
 
     private var isTelex: Bool { model.method == "telex" }
 
@@ -13,6 +14,7 @@ struct GeneralPage: View {
             Columns { typing } right: { SpellingOptions(model: model) }
             VStack(alignment: .leading, spacing: 10) { system }
             icon
+            VStack(alignment: .leading, spacing: 10) { trial }
         }
         .padding(20)
     }
@@ -55,6 +57,13 @@ struct GeneralPage: View {
         Check("Tự chuyển sang tiếng Việt", isOn: model.binding("auto_switch", default: false))
             .help(
                 "Khi gõ \(isTelex ? "vieetj" : "vie6t5") mà đang để tiếng Anh, từ vừa gõ được sửa luôn. Phím tắt khôi phục trả lại cả từ và tiếng Anh.")
+    }
+
+    /// A place to try the settings above without leaving the window.
+    @ViewBuilder private var trial: some View {
+        Heading("Gõ thử")
+        TextField("Gõ thử", text: $sample, prompt: Text("Ví dụ: \(isTelex ? "tieengs vieetj" : "tie6ng1 vie6t5")"))
+            .textFieldStyle(.roundedBorder).controlSize(.large).labelsHidden()
     }
 
     private var icon: some View {
