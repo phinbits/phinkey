@@ -1,5 +1,6 @@
 #include "settings_model.h"
 
+#include <algorithm>
 #include <charconv>
 
 namespace vkey {
@@ -62,13 +63,23 @@ AppRule read_app(const Core &core, const std::string &id) {
   return rule_of(id, read(core, json_path({"apps", id})));
 }
 
+MethodInUse method_in(const Core &core, const std::string &app) {
+  const std::string own = app.empty() ? std::string() : read_app(core, app).method;
+  if (!own.empty()) return {own, json_path({"apps", app, "method"})};
+  return {read_text(core, "method"), json_path({"method"})};
+}
+
+bool uses_telex(const Core &core) {
+  if (read_text(core, "method") == "telex") return true;
+  const Json apps = read(core, json_path({"apps"}));
+  return std::ranges::any_of(apps.members, [](const Json::Member &app) {
+    return text_of(app.value, "method") == "telex";
+  });
+}
+
 AppLanguage language_of(const AppRule &rule) {
   if (!rule.pinned || !rule.vietnamese) return AppLanguage::Last;
   return *rule.vietnamese ? AppLanguage::Vietnamese : AppLanguage::English;
-}
-
-std::string write_flag(Core &core, const char *name, bool value) {
-  return core.set(json_path({name}), value ? "true" : "false");
 }
 
 std::string write_app_language(Core &core, const std::string &id, AppLanguage language) {

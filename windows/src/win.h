@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wide_text.h"
+
 #include <windows.h>
 
 #include <memory>
@@ -26,13 +28,8 @@ using RegistryKey = std::unique_ptr<std::remove_pointer_t<HKEY>, Closer<RegClose
 using Hook = std::unique_ptr<std::remove_pointer_t<HHOOK>, Closer<UnhookWindowsHookEx>>;
 using EventHook = std::unique_ptr<std::remove_pointer_t<HWINEVENTHOOK>, Closer<UnhookWinEvent>>;
 
-std::wstring widen(std::string_view utf8);
 std::string narrow(std::wstring_view text);
 std::wstring lowercase(std::wstring text);
-
-// Puts values in place of %1 and %2.
-std::wstring fill(std::wstring_view pattern, std::wstring_view first,
-                  std::wstring_view second = {});
 
 // What GetLastError() or a returned error code means, in the user's language.
 std::wstring error_text(DWORD code);

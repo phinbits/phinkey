@@ -115,4 +115,15 @@ uint32_t Core::import_macros(const std::string &content) {
   return vk_import_macros(handle_.get(), content.c_str());
 }
 
+std::string Core::macros_text(const std::string &header) const {
+  std::lock_guard lock(mutex_);
+  return take(vk_macros_text(handle_.get(), header.c_str()));
+}
+
+bool Core::load_macros(std::string_view content, bool keep, uint32_t &bad_line) {
+  std::lock_guard lock(mutex_);
+  return vk_load_macros(handle_.get(), reinterpret_cast<const uint8_t *>(content.data()),
+                        content.size(), keep, &bad_line);
+}
+
 }  // namespace vkey

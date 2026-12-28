@@ -1,5 +1,6 @@
 #include "autostart.h"
 
+#include "edition.h"
 #include "process_info.h"
 #include "registry.h"
 #include "strings.h"
@@ -20,7 +21,10 @@ std::wstring set_autostart(bool enabled) {
   const RegistryKey key(status == ERROR_SUCCESS ? opened : nullptr);
   if (key) {
     std::optional<std::wstring> command;
-    if (enabled) command = L'"' + own_path() + L'"';
+    if (enabled) {
+      command = L'"' + own_path() + L'"';
+      if (kHasWindow) *command += std::wstring(L" ") + kQuietArgument;
+    }
     status = write_registry(key.get(), kRunEntry, command);
   }
   if (status == ERROR_SUCCESS) return {};

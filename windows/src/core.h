@@ -58,6 +58,12 @@ class Core {
 
   uint32_t import_macros(const std::string &content);
 
+  // The macro table as a file to edit by hand.
+  std::string macros_text(const std::string &header) const;
+  // Replaces the table with such a file's content, or adds that to it with keep. When it can't,
+  // bad_line is the first bad line, or 0 for a file with nothing in it.
+  bool load_macros(std::string_view content, bool keep, uint32_t &bad_line);
+
  private:
   struct Close {
     void operator()(vk_handle *handle) const { vk_close(handle); }

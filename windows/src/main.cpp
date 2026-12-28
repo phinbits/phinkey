@@ -1,16 +1,23 @@
 #include "app.h"
 #include "dialogs.h"
+#include "edition.h"
 #include "single_instance.h"
 #include "strings.h"
 
 #include <objbase.h>
 #include <shlobj.h>
 
+#ifdef VNKEY_GUI
+// The settings window, from settings/src/lib.rs.
+extern "C" void vnkey_settings_run();
+#endif
+
 namespace {
 
 using namespace vkey;
 
 constexpr DWORD kReplaceWaitMs = 10000;
+constexpr DWORD kTakeOverPollMs = 100;
 
 // Showing a file in Explorer needs COM.
 class Com {
@@ -44,14 +51,45 @@ void show_running_copy() {
   PostMessageW(window, kShowSettingsMessage, 0, 0);
 }
 
+// Closes VNKey.exe and takes its place. Returns false when this copy has nothing left to do.
+bool take_over(SingleInstance &instance) {
+  bool asked = false;
+  for (DWORD waited = 0; waited < kReplaceWaitMs; waited += kTakeOverPollMs) {
+    // Another VNKeyGUI got there first.
+    if (FindWindowW(kMainWindowClass, kGuiWindowTitle)) {
+      show_running_copy();
+      return false;
+    }
+    // The other copy may still be starting and have no window yet.
+    const HWND other = asked ? nullptr : FindWindowW(kMainWindowClass, S_APP);
+    if (other) {
+      // It saves and quits. Windows refuses this when it runs as administrator and we don't.
+      asked = PostMessageW(other, WM_CLOSE, 0, 0);
+      if (!asked && GetLastError() == ERROR_ACCESS_DENIED) break;
+    }
+    if (instance.wait(kTakeOverPollMs)) return true;
+  }
+  show_problem(nullptr, S_CANNOT_TAKE_OVER);
+  return false;
+}
+
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
-  const bool replacing = std::wstring_view(arguments) == L"--replace";
-  const SingleInstance instance(replacing ? kReplaceWaitMs : 0);
-  if (!instance.alone()) {
-    show_running_copy();
+#ifdef VNKEY_GUI
+  if (std::wstring_view(arguments).starts_with(kWindowArgument)) {
+    vnkey_settings_run();
     return 0;
+  }
+#endif
+  const bool replacing = std::wstring_view(arguments) == L"--replace";
+  SingleInstance instance;
+  if (!instance.wait(replacing ? kReplaceWaitMs : 0)) {
+    if (!kHasWindow || FindWindowW(kMainWindowClass, kGuiWindowTitle)) {
+      show_running_copy();
+      return 0;
+    }
+    if (!take_over(instance)) return 0;
   }
   const Com com;
   const std::wstring path = settings_path();
@@ -60,5 +98,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     return 1;
   }
   App app(path);
-  return app.run();
+  // Opened by hand, VNKeyGUI shows what it is.
+  return app.run(kHasWindow && *arguments == L'\0');
 }

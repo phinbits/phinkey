@@ -1,6 +1,8 @@
 // What the tray icon and its menu do.
 #include "app.h"
 #include "dialogs.h"
+#include "edition.h"
+#include "explorer.h"
 #include "process_info.h"
 #include "settings_model.h"
 #include "strings.h"
@@ -12,17 +14,6 @@ namespace vkey {
 namespace {
 constexpr UINT kTrayRetryMs = 2000;
 
-// The typing method in use, and the setting it comes from: an app can have its own.
-struct MethodInUse {
-  std::string name;
-  std::string path;
-};
-
-MethodInUse method_in(const Core &core, const std::string &app) {
-  const std::string own = app.empty() ? std::string() : read_app(core, app).method;
-  if (!own.empty()) return {own, json_path({"apps", app, "method"})};
-  return {read_text(core, "method"), json_path({"method"})};
-}
 std::wstring shown_name(const ProcessInfo &app) {
   return app.name.empty() ? S_THIS_APP : app.name;
 }
@@ -64,50 +55,49 @@ void App::open_menu(POINT at) {
   if (menu_open_) return;
   menu_open_ = true;
   const ProcessInfo front = foreground_.front();
-  const std::string app = narrow(front.name);
   MenuState state;
+  state.app = narrow(front.name);
   state.vietnamese = core_.vietnamese();
-  state.telex = method_in(core_, app).name == "telex";
   state.elevated = is_elevated();
-  state.spell_check = read_flag(core_, "spell_check");
-  state.restore_misspelt = read_flag(core_, "restore_misspelt");
-  state.macros = read_flag(core_, "macros_enabled");
+  state.has_window = kHasWindow;
+  state.has_log = has_log(settings_path_);
   if (front.above_us) state.blocked_by = shown_name(front);
-  if (!app.empty()) state.app = read_app(core_, app);
-  const UINT command = show_tray_menu(window_, at, state);
+  const TrayMenu menu = tray_menu(core_, state);
+  const UINT command = show_tray_menu(window_, at, menu.items);
+  // Stays set while a dialog waits, so that no second one can be opened.
+  choose(command, menu, state.app);
   menu_open_ = false;
-  choose(command, app);
 }
 
-void App::choose(UINT command, const std::string &app) {
-  if (command >= kMenuLanguage) return set_app_rule(command, app);
+void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
+  if (command >= kMenuChange) return apply(menu.changes[command - kMenuChange]);
+  if (command >= kMenuLanguage) return set_app_language(command, app);
   switch (command) {
     case kMenuVietnamese:
     case kMenuEnglish:
       return set_language(command == kMenuVietnamese);
-    case kMenuVni:
-    case kMenuTelex:
-      return report(core_.set(method_in(core_, app).path,
-                              command == kMenuVni ? "\"vni\"" : "\"telex\""));
-    case kMenuSpellCheck:
-      return flip("spell_check");
-    case kMenuRestoreMisspelt:
-      return flip("restore_misspelt");
-    case kMenuMacros:
-      return flip("macros_enabled");
     case kMenuMacroTable:
-      return show_settings("macros");
+      return kHasWindow ? show_settings("macros") : open_macro_file();
     case kMenuSettings:
       return show_settings();
     case kMenuElevate:
       return restart_elevated();
+    case kMenuExport:
+      return export_settings();
+    case kMenuImport:
+      return replace_settings();
+    case kMenuShowLog:
+      if (const std::wstring problem = show_log(settings_path_); !problem.empty()) {
+        show_problem(nullptr, problem);
+      }
+      return;
     case kMenuQuit:
       DestroyWindow(window_);
   }
 }
 
-void App::flip(const char *setting) {
-  report(write_flag(core_, setting, !read_flag(core_, setting)));
+void App::apply(const Change &change) {
+  report(write_setting(change));
 }
 
 void App::set_language(bool vietnamese) {
@@ -116,22 +106,18 @@ void App::set_language(bool vietnamese) {
   language_switched();
 }
 
-void App::set_app_rule(UINT command, const std::string &app) {
-  if (command >= kMenuOutput) {
-    return report(core_.set(json_path({"apps", app, "output"}),
-                            json_quote(kOutputs[command - kMenuOutput])));
-  }
+void App::set_app_language(UINT command, const std::string &app) {
   const auto language = static_cast<AppLanguage>(command - kMenuLanguage);
   const std::string problem = write_app_language(core_, app, language);
   const bool still_in_front = narrow(foreground_.front().name) == app;
   if (problem.empty() && language != AppLanguage::Last && still_in_front) {
     core_.set_vietnamese(language == AppLanguage::Vietnamese);
   }
+  state_changed();
   report(problem);
 }
 
 void App::report(const std::string &problem) {
-  state_changed();
   if (!problem.empty()) show_problem(nullptr, fill(S_NOT_SAVED, widen(problem)));
 }
 

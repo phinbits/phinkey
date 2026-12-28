@@ -6,6 +6,7 @@
 #define VKEY_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -66,6 +67,15 @@ char *vk_set(vk_handle *handle, const char *path, const char *value);
 
 // Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
 uint32_t vk_import_macros(vk_handle *handle, const char *content);
+
+// The macro table as a file to edit by hand: UTF-8 with a BOM, one name:text per line, \n and \\ for
+// line breaks and backslashes, under header as # comments.
+char *vk_macros_text(const vk_handle *handle, const char *header);
+// Replaces the table with what such a file holds, or adds that to it with keep, where the file wins
+// for a name in both. When it can't, the table stays and *bad_line is
+// the number of the first bad line, or 0 for a file with nothing in it.
+bool vk_load_macros(vk_handle *handle, const uint8_t *content, size_t len, bool keep,
+                    uint32_t *bad_line);
 
 // Saving takes two steps so that no key waits for the disk: take the text under the lock, then
 // write it without the lock. vk_take_unsaved returns NULL when nothing changed since the last call.

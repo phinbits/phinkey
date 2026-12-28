@@ -1,4 +1,4 @@
-// Lets the settings window, which is a program of its own, read and change the settings.
+// Lets the settings window, which runs as a process of its own, read and change the settings.
 // It asks with WM_COPYDATA: a command, a path and a value, one line each. The answer comes the same
 // way, before the question returns. See settings/src/agent_windows.rs.
 #pragma once

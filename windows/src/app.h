@@ -8,11 +8,15 @@
 #include "icon_cache.h"
 #include "json.h"
 #include "key_router.h"
+#include "folder_watcher.h"
+#include "macro_file.h"
 #include "output_queue.h"
 #include "settings_file.h"
 #include "settings_port.h"
 #include "settings_window.h"
+#include "strings.h"
 #include "tray_icon.h"
+#include "tray_model.h"
 #include "windows_keyboard.h"
 
 namespace vkey {
@@ -23,6 +27,12 @@ inline constexpr UINT kShowSettingsMessage = WM_APP + 2;
 inline constexpr UINT_PTR kTrayTimer = 2;
 // Ends a recording whose window never said that it was over.
 inline constexpr UINT_PTR kRecordingTimer = 3;
+// Reads the macro file again when another program had it open.
+inline constexpr UINT_PTR kMacroTimer = 4;
+// Posted when the macro file has changed. app.cpp uses the numbers below this one.
+inline constexpr UINT kMacroFileChanged = WM_APP + 7;
+// Posted when that can no longer be told, with the error.
+inline constexpr UINT kMacroWatchEnded = WM_APP + 8;
 
 class App {
  public:
@@ -30,7 +40,7 @@ class App {
   App(const App &) = delete;
   App &operator=(const App &) = delete;
 
-  int run();
+  int run(bool open_window);
 
  private:
   static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM wide, LPARAM data);
@@ -46,19 +56,32 @@ class App {
   void on_timer(WPARAM timer);
   void on_session_change();
   void open_menu(POINT at);
-  void choose(UINT command, const std::string &app);
-  void flip(const char *setting);
+  void choose(UINT command, const TrayMenu &menu, const std::string &app);
+  void apply(const Change &change);
   void set_language(bool vietnamese);
-  void set_app_rule(UINT command, const std::string &app);
+  void set_app_language(UINT command, const std::string &app);
   void restart_elevated();
 
   std::string answer(const Question &question);
   std::string status();
-  std::string change(const Question &question);
+  // These return what went wrong, or an empty string.
+  std::string write_setting(const Change &change);
   std::string import_settings(const std::string &settings);
   std::string draw_for_window(const Json &request);
   void show_settings(const std::string &tab = {});
   void record_for_window(bool recording);
+
+  void open_macro_file();
+  void resume_macro_file();
+  void watch_macro_file();
+  void macro_watch_ended(DWORD error);
+  void remember_macro_file(const std::string &content);
+  void load_macro_file();
+  void take_macros(const std::string &content);
+  // Returns false when it showed why the file could not be written.
+  bool write_macro_file(const std::optional<std::string> &existing);
+  void export_settings();
+  void replace_settings();
 
   void settings_changed();
   void state_changed();
@@ -88,6 +111,8 @@ class App {
   HookThread hooks_;
   std::unique_ptr<TrayIcon> tray_;
   SettingsWindow settings_;
+  MacroFile macro_file_{narrow(S_MACRO_FILE_HEADER)};
+  FolderWatcher macro_watcher_;
 };
 
 }  // namespace vkey
