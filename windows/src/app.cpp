@@ -71,7 +71,8 @@ int App::run(bool open_window) {
     return 1;
   }
   start();
-  if (open_window) show_settings();
+  // Quit may have been chosen while a message waited.
+  if (open_window && tray_) show_settings();
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
     TranslateMessage(&message);
@@ -97,10 +98,10 @@ void App::create_window() {
   if (!window_) return;
   taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
   // Without this, Explorer and a second copy can't reach us while we run as administrator.
-  for (const UINT message : {taskbar_created_, kTrayMessage, kShowSettingsMessage,
-                             static_cast<UINT>(WM_COPYDATA)}) {
+  for (const UINT message : {taskbar_created_, kTrayMessage, kShowSettingsMessage}) {
     ChangeWindowMessageFilterEx(window_, message, MSGFLT_ALLOW, nullptr);
   }
+  if (kHasWindow) ChangeWindowMessageFilterEx(window_, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
   WTSRegisterSessionNotification(window_, NOTIFY_FOR_THIS_SESSION);
 }
 
@@ -156,6 +157,8 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       }
       return 0;
     case WM_COPYDATA:
+      // Only the settings window asks, and VNKey.exe has none.
+      if (!kHasWindow) return FALSE;
       return answer_question(reinterpret_cast<HWND>(wide),
                              *reinterpret_cast<const COPYDATASTRUCT *>(data),
                              [this](const Question &question) { return answer(question); });
@@ -167,6 +170,9 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       return 0;
     case kMacroFileChanged:
       load_macro_file();
+      return 0;
+    case kMacroWatchEnded:
+      macro_watch_ended(static_cast<DWORD>(wide));
       return 0;
     case kInputRefused:
       tray_->notify(S_INPUT_REFUSED);

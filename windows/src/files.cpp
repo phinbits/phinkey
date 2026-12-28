@@ -9,6 +9,19 @@ namespace {
 
 constexpr LONGLONG kLargestFile = 16 << 20;
 
+// Unchanged unless it starts with the mark of UTF-16.
+std::string as_utf8(std::string content) {
+  const bool big = content.starts_with("\xFE\xFF");
+  if (!big && !content.starts_with("\xFF\xFE")) return content;
+  std::wstring wide;
+  for (size_t at = 2; at + 1 < content.size(); at += 2) {
+    const auto first = static_cast<unsigned char>(content[at]);
+    const auto second = static_cast<unsigned char>(content[at + 1]);
+    wide += static_cast<wchar_t>(big ? first << 8 | second : second << 8 | first);
+  }
+  return narrow(wide);
+}
+
 struct Release {
   void operator()(IUnknown *object) const { object->Release(); }
 };
@@ -61,6 +74,7 @@ DWORD read_file(const std::filesystem::path &path, std::string &content) {
     return GetLastError();
   }
   content.resize(read);
+  content = as_utf8(std::move(content));
   return ERROR_SUCCESS;
 }
 

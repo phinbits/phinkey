@@ -8,7 +8,7 @@
 
 namespace vkey {
 
-// Fails with a sharing violation while another program is writing the file. Returns ERROR_SUCCESS
+// Content in UTF-16, as Notepad may save it, comes back as UTF-8. Fails with a sharing violation while another program is writing the file. Returns ERROR_SUCCESS
 // or what went wrong.
 DWORD read_file(const std::filesystem::path &path, std::string &content);
 

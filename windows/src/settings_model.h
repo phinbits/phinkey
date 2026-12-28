@@ -52,9 +52,10 @@ AppRule read_app(const Core &core, const std::string &id);
 
 AppLanguage language_of(const AppRule &rule);
 MethodInUse method_in(const Core &core, const std::string &app);
+// Whether anything types in Telex: the settings, or an app with a method of its own.
+bool uses_telex(const Core &core);
 
 // These return what went wrong, or an empty string.
-std::string write_flag(Core &core, const char *name, bool value);
 std::string write_app_language(Core &core, const std::string &id, AppLanguage language);
 
 // Whether a file may replace every setting. The core gives all it doesn't find its default, so a

@@ -61,6 +61,9 @@ void the_menu_follows_the_settings() {
   CHECK(!find(menu.items, S_NO_CAPITALS)->enabled);
   CHECK(find(menu.items, fill(S_MENU_APP, L"a&&b.exe")));
   CHECK(find(menu.items, L"7 ms")->checked);
+  // Its Telex options stay when another app is in front.
+  menu = tray_menu(core, {.app = "b.exe", .blocked_by = L"a&b"});
+  CHECK(find(menu.items, S_TELEX_W) && find(menu.items, fill(S_MENU_BLOCKED, L"a&&b")));
 }
 
 std::wstring names(const std::vector<MenuItem> &items) {
@@ -97,6 +100,14 @@ void shortcuts_show_their_keys_and_avoid_each_other() {
   CHECK(find(first->items, L"Win + Shift + Z")->checked);
   const MenuItem *undo = find(menu.items, S_UNDO_HOTKEY);
   CHECK(find(undo->items, L"Ctrl")->checked && find(undo->items, L"Esc")->enabled);
+
+  CHECK(core.set(json_path({"undo_hotkey"}), "\"shift+ctrl\"").empty());
+  const TrayMenu taken = tray_menu(core, {});
+  for (const wchar_t *title : {S_SWITCH_HOTKEY, S_SWITCH_HOTKEY_2}) {
+    const MenuItem *menu_of = find(taken.items, title);
+    CHECK(!find(menu_of->items, L"Ctrl + Shift")->enabled);
+    CHECK(find(menu_of->items, L"Alt + Z")->enabled);
+  }
 }
 
 void the_macro_file_keeps_edits_that_are_not_loaded() {
@@ -127,14 +138,45 @@ void the_macro_file_keeps_edits_that_are_not_loaded() {
   // Changed somewhere else, as by an import: the file is written again.
   CHECK(core.set(json_path({"macros", "k"}), "\"v\"").empty());
   CHECK(file.next(core, edited).has_value());
-  file.stale("old:x\n");
-  CHECK(file.next(core, "old:x\n").has_value());
+  CHECK(file.next(core, "\xEF\xBB\xBF\r\n").has_value());
+  // Until it is, an edit doesn't undo that change.
+  CHECK(file.load(core, "ko:khong\n").load == MacroFile::Load::Merged);
+  CHECK(core.get(json_path({"macros"})) == "{\"k\":\"v\",\"ko\":\"khong\"}");
+  CHECK(file.next(core, "ko:khong\n").has_value());
+}
 
-  // After a restart, an edit with a mistake is still the user's.
-  MacroFile restarted("header");
-  restarted.stale("ko:a\nhalf");
-  CHECK(restarted.load(core, "ko:a\nhalf").load == MacroFile::Load::BadLine);
-  CHECK(!restarted.next(core, "ko:a\nhalf"));
+void the_macro_file_is_taken_up_again_after_a_restart() {
+  TempSettings settings;
+  std::string problem;
+  Core core(settings.path, problem);
+  const std::string taken = "a:1\nb:2\n";
+  uint32_t line = 0;
+  CHECK(core.load_macros(taken, false, line));
+  const auto restarted = [&] {
+    MacroFile file("header");
+    file.resume(taken);
+    return file;
+  };
+  CHECK(restarted().load(core, taken).load == MacroFile::Load::Unchanged);
+  CHECK(!restarted().next(core, taken));
+
+  // An edit with a mistake is still the user's.
+  MacroFile file = restarted();
+  CHECK(file.load(core, "a:1\nhalf").load == MacroFile::Load::BadLine);
+  CHECK(!file.next(core, "a:1\nhalf"));
+
+  // Only the file changed: it replaces the table, so a removed line goes.
+  CHECK(restarted().load(core, "a:3\n").load == MacroFile::Load::Loaded);
+  CHECK(core.get(json_path({"macros"})) == "{\"a\":\"3\"}");
+
+  // Only the table changed: the file is written again.
+  CHECK(restarted().load(core, taken).load == MacroFile::Load::Unchanged);
+  CHECK(restarted().next(core, taken).has_value());
+
+  // Both did, or it isn't known: both are kept.
+  CHECK(restarted().load(core, "c:4\n").load == MacroFile::Load::Merged);
+  CHECK(MacroFile("header").load(core, "d:5\n").load == MacroFile::Load::Merged);
+  CHECK(core.get(json_path({"macros"})) == "{\"a\":\"3\",\"c\":\"4\",\"d\":\"5\"}");
 }
 
 }  // namespace
@@ -145,4 +187,5 @@ void menu_tests() {
   the_menu_is_grouped_as_agreed();
   shortcuts_show_their_keys_and_avoid_each_other();
   the_macro_file_keeps_edits_that_are_not_loaded();
+  the_macro_file_is_taken_up_again_after_a_restart();
 }

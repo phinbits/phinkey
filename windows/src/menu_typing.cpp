@@ -3,6 +3,7 @@
 #include "strings.h"
 
 #include <algorithm>
+#include <set>
 #include <span>
 
 namespace vkey {
@@ -44,17 +45,34 @@ std::wstring hotkey_label(const std::string &hotkey) {
   return label;
 }
 
+// The core doesn't mind the order of the keys either.
+bool same_keys(const std::string &one, const std::string &other) {
+  const auto parts = [](const std::string &hotkey) {
+    std::set<std::string> out;
+    for (size_t start = 0, end = 0; end != std::string::npos; start = end + 1) {
+      end = hotkey.find('+', start);
+      out.insert(hotkey.substr(start, end - start));
+    }
+    return out;
+  };
+  return parts(one) == parts(other);
+}
+
 MenuItem hotkey_menu(Changes &changes, const HotkeyMenu &menu) {
   const std::string current = read_text(changes.core, menu.setting);
   std::vector<std::string> values(menu.offered.begin(), menu.offered.end());
   // One recorded in the settings window.
-  if (std::ranges::find(values, current) == values.end()) values.push_back(current);
+  const auto is_current = [&](const std::string &value) { return same_keys(value, current); };
+  if (std::ranges::none_of(values, is_current)) values.push_back(current);
   std::vector<MenuItem> items;
   for (const std::string &value : values) {
-    const bool taken = !value.empty() && std::ranges::find(menu.taken, value) != menu.taken.end();
     items.push_back(changes.choice(hotkey_label(value),
                                    {json_path({menu.setting}), json_quote(value)},
-                                   value == current, !taken));
+                                   is_current(value)));
+    items.back().enabled =
+        value.empty() || std::ranges::none_of(menu.taken, [&](const std::string &taken) {
+          return same_keys(value, taken);
+        });
   }
   return submenu(menu.title, std::move(items));
 }

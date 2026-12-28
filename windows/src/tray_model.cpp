@@ -8,7 +8,7 @@ namespace vkey {
 namespace {
 
 void add_problem(std::vector<MenuItem> &items, const MenuState &state) {
-  items.push_back({.text = fill(S_MENU_BLOCKED, state.blocked_by), .enabled = false});
+  items.push_back({.text = fill(S_MENU_BLOCKED, menu_escaped(state.blocked_by)), .enabled = false});
   if (!state.elevated) items.push_back(command(S_MENU_ELEVATE, kMenuElevate));
   items.push_back(line());
 }
@@ -33,8 +33,8 @@ TrayMenu tray_menu(const Core &core, const MenuState &state) {
   Changes changes(core, menu.changes);
   std::vector<MenuItem> &items = menu.items;
   const MethodInUse method = method_in(core, state.app);
-  // As in the settings window, Telex options stay while anything types in Telex.
-  const bool telex = method.name == "telex" || read_text(core, "method") == "telex";
+  // As in the settings window.
+  const bool telex = uses_telex(core);
 
   if (!state.blocked_by.empty()) add_problem(items, state);
   add_language(items, state.vietnamese);

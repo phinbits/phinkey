@@ -12,6 +12,11 @@ constexpr UINT kBusyRetryMs = 500;
 std::filesystem::path macro_path(const std::filesystem::path &settings_path) {
   return std::filesystem::path(settings_path).replace_filename(L"go-tat.txt");
 }
+
+// Holds the content of the macro file that the settings last took or gave.
+std::filesystem::path taken_path(const std::filesystem::path &settings_path) {
+  return macro_path(settings_path).replace_extension(L".taken");
+}
 }  // namespace
 
 void App::open_macro_file() {
@@ -46,23 +51,33 @@ bool App::write_macro_file(const std::optional<std::string> &existing) {
     return false;
   }
   macro_file_.wrote(*text);
+  remember_macro_file(*text);
   return true;
 }
 
-// At start: what was saved while we weren't running is newer than the settings.
+// So that the next start can tell an edit from what the settings have. They are saved first: the
+// other way round, an edit lost with them would look taken.
+void App::remember_macro_file(const std::string &content) {
+  save();
+  if (!reported_save_problem_.empty()) return;
+  const std::string path = narrow(taken_path(settings_path_).wstring());
+  const std::string problem = take(vk_write(path.c_str(), content.c_str()));
+  if (!problem.empty()) log_.write("macro file not remembered: " + problem);
+}
+
+// At start: the file may have been edited while we weren't running.
 void App::resume_macro_file() {
-  const std::filesystem::path path = macro_path(settings_path_);
-  std::error_code missing;
-  const auto saved = std::filesystem::last_write_time(path, missing);
-  if (missing) return;
-  std::error_code no_settings;
-  const auto settings = std::filesystem::last_write_time(settings_path_, no_settings);
-  std::string content;
-  if (!no_settings && saved <= settings && read_file(path, content) == ERROR_SUCCESS) {
-    macro_file_.stale(content);
+  std::error_code ignored;
+  if (!std::filesystem::exists(macro_path(settings_path_), ignored)) return;
+  std::string taken;
+  const DWORD error = read_file(taken_path(settings_path_), taken);
+  if (error == ERROR_SUCCESS) {
+    macro_file_.resume(taken);
   } else {
-    load_macro_file();
+    // Without it nothing is replaced: the file's macros are added to the table.
+    log_.write("macro file not known, error " + std::to_string(error));
   }
+  load_macro_file();
   watch_macro_file();
 }
 
@@ -70,8 +85,12 @@ void App::watch_macro_file() {
   const DWORD error = macro_watcher_.watch(
       macro_path(settings_path_),
       {[this] { PostMessageW(window_, kMacroFileChanged, 0, 0); },
-       [this](DWORD ended) { log_.write("macro file watch ended, error " + std::to_string(ended)); }});
-  if (error != ERROR_SUCCESS) tray_->notify(fill(S_MACRO_FILE_FAILED, error_text(error)));
+       [this](DWORD ended) { PostMessageW(window_, kMacroWatchEnded, ended, 0); }});
+  if (error != ERROR_SUCCESS) macro_watch_ended(error);
+}
+
+void App::macro_watch_ended(DWORD error) {
+  tray_->notify(fill(S_MACRO_WATCH_ENDED, error_text(error)));
 }
 
 void App::load_macro_file() {
@@ -93,8 +112,12 @@ void App::take_macros(const std::string &content) {
     case MacroFile::Load::Unchanged:
       return;
     case MacroFile::Load::Loaded:
+    case MacroFile::Load::Merged:
       log_.write("macro file loaded");
-      return settings_changed();
+      settings_changed();
+      remember_macro_file(content);
+      if (result.load == MacroFile::Load::Merged) tray_->notify(S_MACRO_MERGED);
+      return;
     case MacroFile::Load::Blank:
       return tray_->notify(S_MACRO_BLANK);
     case MacroFile::Load::BadLine:

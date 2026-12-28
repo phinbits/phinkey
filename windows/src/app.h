@@ -31,6 +31,8 @@ inline constexpr UINT_PTR kRecordingTimer = 3;
 inline constexpr UINT_PTR kMacroTimer = 4;
 // Posted when the macro file has changed. app.cpp uses the numbers below this one.
 inline constexpr UINT kMacroFileChanged = WM_APP + 7;
+// Posted when that can no longer be told, with the error.
+inline constexpr UINT kMacroWatchEnded = WM_APP + 8;
 
 class App {
  public:
@@ -62,7 +64,8 @@ class App {
 
   std::string answer(const Question &question);
   std::string status();
-  std::string change(const Question &question);
+  // These return what went wrong, or an empty string.
+  std::string write_setting(const Change &change);
   std::string import_settings(const std::string &settings);
   std::string draw_for_window(const Json &request);
   void show_settings(const std::string &tab = {});
@@ -71,6 +74,8 @@ class App {
   void open_macro_file();
   void resume_macro_file();
   void watch_macro_file();
+  void macro_watch_ended(DWORD error);
+  void remember_macro_file(const std::string &content);
   void load_macro_file();
   void take_macros(const std::string &content);
   // Returns false when it showed why the file could not be written.

@@ -77,6 +77,8 @@
 // The macro table as a file
 #define S_MACRO_FILE_HEADER W("Bảng gõ tắt của " APP_NAME ". Mỗi dòng một mục, dạng  viết tắt:nội dung\nLưu tệp là " APP_NAME " dùng ngay. Xoá dòng nào thì mục đó mất.\nViết \\n để xuống dòng, \\\\ cho dấu \\, \\: cho dấu : trong từ viết tắt.\nDòng bắt đầu bằng # là chú thích và không được giữ khi " APP_NAME " ghi lại tệp.")
 #define S_MACRO_FILE_FAILED W("Không mở được tệp gõ tắt: %1")
+#define S_MACRO_WATCH_ENDED W(APP_NAME " không theo dõi được tệp gõ tắt nữa: %1 Hãy mở lại bảng gõ tắt để dùng những gì vừa lưu.")
+#define S_MACRO_MERGED W("Bảng gõ tắt cũng đã đổi ở nơi khác, nên " APP_NAME " giữ lại mục của cả hai bên. Hãy mở lại bảng gõ tắt để xem đủ.")
 #define S_MACRO_BAD_LINE W("Dòng %1 của tệp gõ tắt bị sai hoặc trùng từ viết tắt, nên " APP_NAME " vẫn dùng bảng cũ.")
 #define S_MACRO_BLANK W("Tệp gõ tắt trống nên " APP_NAME " vẫn dùng bảng cũ. Muốn xoá hết, hãy chừa lại các dòng chú thích.")
 

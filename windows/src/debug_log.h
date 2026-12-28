@@ -17,6 +17,11 @@ inline std::filesystem::path log_path(std::filesystem::path settings_path) {
   return settings_path.replace_filename("debug.log");
 }
 
+inline bool has_log(const std::filesystem::path &settings_path) {
+  std::error_code ignored;
+  return std::filesystem::exists(log_path(settings_path), ignored);
+}
+
 class DebugLog {
  public:
   // The file and the one before it each stay under this, about 1 MB together.

@@ -53,7 +53,34 @@ pub extern "C" fn vnkey_settings_run() {
 }
 
 pub fn run() {
-    let spec = AppSpec::<State> {
+    #[cfg(windows)]
+    rune::set_app_icon_resource(APP_ICON);
+    let app = App::new(spec());
+    // VNKey chooses the screen on Windows: see `settings_window.cpp`.
+    #[cfg(windows)]
+    let app = {
+        center_windows::start();
+        app.centered()
+    };
+    let handle = app.handle();
+    app.window_options(WindowOptions::default().resizable(false))
+        .fit_content_height()
+        .modifier_keys()
+        .on_key_capture(State::on_key)
+        .on_key_up_capture(State::on_key_up)
+        // A still window: the GPU renderer would only take memory.
+        .cpu_first(CpuFirst::Only)
+        .on_focus(State::on_focus)
+        .on_ready(move |_| {
+            #[cfg(windows)]
+            center_windows::stop();
+            follow(handle.clone());
+        })
+        .run();
+}
+
+fn spec() -> AppSpec<State> {
+    AppSpec::<State> {
         min_size: Some((page::WIDTH, 1.0)),
         families: ("system-ui", "ui-monospace"),
         // To look at the Windows version on a Mac, and the other way round.
@@ -89,31 +116,7 @@ pub fn run() {
             State::new,
             page::view,
         )
-    };
-    #[cfg(windows)]
-    rune::set_app_icon_resource(APP_ICON);
-    let app = App::new(spec);
-    // VNKey chooses the screen on Windows: see `settings_window.cpp`.
-    #[cfg(windows)]
-    let app = {
-        center_windows::start();
-        app.centered()
-    };
-    let handle = app.handle();
-    app.window_options(WindowOptions::default().resizable(false))
-        .fit_content_height()
-        .modifier_keys()
-        .on_key_capture(State::on_key)
-        .on_key_up_capture(State::on_key_up)
-        // A still window: the GPU renderer would only take memory.
-        .cpu_first(CpuFirst::Only)
-        .on_focus(State::on_focus)
-        .on_ready(move |_| {
-            #[cfg(windows)]
-            center_windows::stop();
-            follow(handle.clone());
-        })
-        .run();
+    }
 }
 
 /// The menu and typing change settings too.

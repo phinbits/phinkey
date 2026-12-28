@@ -1,6 +1,5 @@
 // What the tray icon and its menu do.
 #include "app.h"
-#include "autostart.h"
 #include "dialogs.h"
 #include "edition.h"
 #include "explorer.h"
@@ -61,8 +60,7 @@ void App::open_menu(POINT at) {
   state.vietnamese = core_.vietnamese();
   state.elevated = is_elevated();
   state.has_window = kHasWindow;
-  std::error_code ignored;
-  state.has_log = std::filesystem::exists(log_path(settings_path_), ignored);
+  state.has_log = has_log(settings_path_);
   if (front.above_us) state.blocked_by = shown_name(front);
   const TrayMenu menu = tray_menu(core_, state);
   const UINT command = show_tray_menu(window_, at, menu.items);
@@ -99,13 +97,7 @@ void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
 }
 
 void App::apply(const Change &change) {
-  if (change.path == json_path({"start_at_login"})) {
-    const std::wstring problem = set_autostart(change.value == "true");
-    if (!problem.empty()) return show_problem(nullptr, problem);
-  }
-  const std::string problem = core_.set(change.path, change.value);
-  settings_changed();
-  report(problem);
+  report(write_setting(change));
 }
 
 void App::set_language(bool vietnamese) {
@@ -121,11 +113,11 @@ void App::set_app_language(UINT command, const std::string &app) {
   if (problem.empty() && language != AppLanguage::Last && still_in_front) {
     core_.set_vietnamese(language == AppLanguage::Vietnamese);
   }
+  state_changed();
   report(problem);
 }
 
 void App::report(const std::string &problem) {
-  state_changed();
   if (!problem.empty()) show_problem(nullptr, fill(S_NOT_SAVED, widen(problem)));
 }
 

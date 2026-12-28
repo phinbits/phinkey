@@ -192,7 +192,7 @@ pub unsafe extern "C" fn vk_macros_text(handle: &Handle, header: *const c_char) 
     give(macros::to_text(&handle.controller.settings().macros, header))
 }
 
-/// Replaces the macro table with what such a file holds.
+/// Replaces the macro table with what such a file holds, or adds that to it with `keep`.
 ///
 /// # Safety
 /// `content` must point to `len` bytes, and `bad_line` must be writable.
@@ -201,11 +201,22 @@ pub unsafe extern "C" fn vk_load_macros(
     handle: &mut Handle,
     content: *const u8,
     len: usize,
+    keep: bool,
     bad_line: *mut u32,
 ) -> bool {
     let content = unsafe { std::slice::from_raw_parts(content, len) };
-    let loaded = macros::from_text(content)
-        .and_then(|table| handle.controller.set(&["macros"], json!(table)).map_err(|_| 0));
+    let loaded = macros::from_text(content).and_then(|file| {
+        let mut table = if keep {
+            handle.controller.settings().macros.clone()
+        } else {
+            macros::Table::new()
+        };
+        table.extend(file);
+        handle
+            .controller
+            .set(&["macros"], json!(table))
+            .map_err(|_| 0)
+    });
     unsafe { *bad_line = loaded.err().unwrap_or(0) };
     loaded.is_ok()
 }

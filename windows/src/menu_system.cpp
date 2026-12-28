@@ -91,13 +91,6 @@ MenuItem delay_menu(Changes &changes, const AppRule &rule) {
   return submenu(S_DELAY, std::move(items));
 }
 
-// A menu shows a single & as an underline.
-std::wstring escaped(const std::wstring &text) {
-  std::wstring out;
-  for (const wchar_t ch : text) out.append(ch == L'&' ? 2 : 1, ch);
-  return out;
-}
-
 }  // namespace
 
 MenuItem app_menu(Changes &changes, const std::string &app) {
@@ -117,8 +110,9 @@ MenuItem app_menu(Changes &changes, const std::string &app) {
   items.push_back(changes.check(
       S_NO_CAPITALS,
       {json_path({"apps", app, "no_capitals"}), rule.no_capitals ? "false" : "true"},
-      rule.no_capitals, read_flag(changes.core, "auto_capital")));
-  return submenu(fill(S_MENU_APP, escaped(widen(app))), std::move(items));
+      rule.no_capitals));
+  items.back().enabled = read_flag(changes.core, "auto_capital");
+  return submenu(fill(S_MENU_APP, menu_escaped(widen(app))), std::move(items));
 }
 
 MenuItem system_menu(Changes &changes, const MenuState &state) {

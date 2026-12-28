@@ -12,4 +12,7 @@ std::wstring widen(std::string_view utf8);  // in win.cpp
 std::wstring fill(std::wstring_view pattern, std::wstring_view first,
                   std::wstring_view second = {});
 
+// For a menu, which shows a single & as an underline.
+std::wstring menu_escaped(std::wstring_view text);
+
 }  // namespace vkey

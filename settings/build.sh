@@ -19,8 +19,7 @@ case $system in
     ;;
   windows)
     target=x86_64-pc-windows-gnu
-    cargo rustc --release --locked --target $target --lib --crate-type staticlib -- \
-      --print native-static-libs
+    cargo rustc --release --locked --target $target --lib --crate-type staticlib
     cp $CARGO_TARGET_DIR/$target/release/libvnkey_settings.a $to
     ;;
   *)

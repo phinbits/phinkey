@@ -16,4 +16,10 @@ std::wstring fill(std::wstring_view pattern, std::wstring_view first, std::wstri
   return out;
 }
 
+std::wstring menu_escaped(std::wstring_view text) {
+  std::wstring out;
+  for (const wchar_t ch : text) out.append(ch == L'&' ? 2 : 1, ch);
+  return out;
+}
+
 }  // namespace vkey

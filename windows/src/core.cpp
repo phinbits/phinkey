@@ -120,10 +120,10 @@ std::string Core::macros_text(const std::string &header) const {
   return take(vk_macros_text(handle_.get(), header.c_str()));
 }
 
-bool Core::load_macros(std::string_view content, uint32_t &bad_line) {
+bool Core::load_macros(std::string_view content, bool keep, uint32_t &bad_line) {
   std::lock_guard lock(mutex_);
   return vk_load_macros(handle_.get(), reinterpret_cast<const uint8_t *>(content.data()),
-                        content.size(), &bad_line);
+                        content.size(), keep, &bad_line);
 }
 
 }  // namespace vkey
