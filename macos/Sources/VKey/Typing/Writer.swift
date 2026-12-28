@@ -101,19 +101,23 @@ final class Writer: @unchecked Sendable {
         case .backspace, .enter: return press(stroke)
         case .selectLeft: return press(stroke, flags: [.maskShift, .maskNumericPad, .maskSecondaryFn])
         case .text(let units): return press(stroke, text: units)
-        case .release: return Array(press(stroke).suffix(1))
+        case .release: return [event(stroke, down: false)].compactMap { $0 }
         }
     }
 
     private func press(_ stroke: Stroke, flags: CGEventFlags = [], text: [UniChar]? = nil) -> [CGEvent] {
         [true, false].compactMap { down in
-            let code = CGKeyCode(stroke.code)
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return nil }
-            // Set even when empty: a Shift the user still holds must not reach this key.
-            event.flags = flags
-            event.setIntegerValueField(.eventSourceUserData, value: KeyPress.marker)
-            if let text { event.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text) }
+            let event = event(stroke, down: down, flags: flags)
+            if let text { event?.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text) }
             return event
         }
+    }
+
+    private func event(_ stroke: Stroke, down: Bool, flags: CGEventFlags = []) -> CGEvent? {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(stroke.code), keyDown: down)
+        // Set even when empty: a Shift the user still holds must not reach this key.
+        event?.flags = flags
+        event?.setIntegerValueField(.eventSourceUserData, value: KeyPress.marker)
+        return event
     }
 }
