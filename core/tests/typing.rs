@@ -36,6 +36,38 @@ fn spellings_with_a_rule_of_their_own() {
 }
 
 #[test]
+fn a_horn_and_a_circumflex_do_not_stay_on_ua() {
+    check(
+        Field::vni,
+        &[
+            ("chu7a6n chu7an6 chu7a6n1", "chuân chuân chuấn"),
+            ("khu7a6y1", "khuấy"),
+            ("chu7a66", "chưa6"),
+            ("chua67", "chưa"),
+            ("chua6n7", "chuân7"),
+        ],
+    );
+    check(
+        Field::telex,
+        &[
+            ("chuwaan chuwaans CHUWAAN", "chuân chuấn CHUÂN"),
+            ("chuwaaa chuwaaaa", "chưaa chưaaa"),
+            ("chuaaw", "chưa"),
+            ("chwaan", "chuân"),
+        ],
+    );
+}
+
+#[test]
+fn a_tone_stays_when_its_vowel_is_drawn_out() {
+    check(Field::vni, &[("gi2i gi2ii", "gìi gìii")]);
+    check(
+        Field::telex,
+        &[("gifi gifii gifiii", "gìi gìii gìiii"), ("dduwfuu", "đừuu")],
+    );
+}
+
+#[test]
 fn what_is_not_vietnamese_stays_as_typed() {
     check(
         Field::vni,

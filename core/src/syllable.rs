@@ -158,12 +158,17 @@ pub fn is_finished(letters: &[Letter], tone: Tone, foreign: bool) -> bool {
     stopped && (allows(&vowels) || (initial == "gi" && allows(&format!("i{vowels}"))))
 }
 
-/// `qu` is always a consonant, and `gi` is one when another vowel follows.
+/// `qu` is always a consonant, and `gi` is one when another vowel follows. A second `i` only draws
+/// `gì` out, as in `gìii`.
 fn initial_len(bases: &str, letters: &[Letter]) -> usize {
     if bases.starts_with("qu") {
         return 2;
     }
-    if bases.starts_with("gi") && letters.get(2).is_some_and(Letter::is_vowel) {
+    if bases.starts_with("gi")
+        && letters
+            .get(2)
+            .is_some_and(|l| l.is_vowel() && l.base != 'i')
+    {
         return 2;
     }
     letters

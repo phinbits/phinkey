@@ -145,7 +145,13 @@ impl Word {
         if !action.is_some_and(|a| self.apply(a, key, rules)) {
             self.letters.push(Letter::new(key));
         }
-        self.pair_horns(rules);
+        if self.literal {
+            return;
+        }
+        if let Some(shape) = syllable::parse(&self.letters, rules.foreign) {
+            self.pair_horns(shape);
+            self.drop_horn_before_circumflex(shape);
+        }
     }
 
     /// Removes the last letter. `keeps_tone` is false when that letter was showing the tone.
@@ -341,7 +347,34 @@ impl Word {
         let target = nucleus
             .into_iter()
             .find(|&i| self.letters[i].accepts(Mark::Horn));
-        target.is_some_and(|i| self.toggle(&[i], Mark::Horn, key))
+        let Some(u) = target else {
+            return false;
+        };
+        // `ưâ` is never right: `uâ` becomes `ưa` at the end of a word, and stays `uâ` inside it.
+        if self.letters[u].mark == Mark::None && self.has_circumflexed_a(u + 1) {
+            if u + 2 < self.letters.len() {
+                return false;
+            }
+            self.letters[u + 1].mark = Mark::None;
+        }
+        self.toggle(&[u], Mark::Horn, key)
+    }
+
+    fn has_circumflexed_a(&self, at: usize) -> bool {
+        self.letters
+            .get(at)
+            .is_some_and(|l| l.base == 'a' && l.mark == Mark::Circumflex)
+    }
+
+    /// `ưâ` followed by another letter is always `uâ`, as in `chuân`. At the end of a word the
+    /// horn stays, so that the same key again gives `chưaa`.
+    fn drop_horn_before_circumflex(&mut self, shape: Shape) {
+        let horned = (shape.vowels..shape.finals)
+            .find(|&i| self.letters[i].mark == Mark::Horn && self.has_circumflexed_a(i + 1));
+        if let Some(u) = horned.filter(|u| u + 2 < self.letters.len()) {
+            self.letters[u].mark = Mark::None;
+            self.letters[u].typed_by = None;
+        }
     }
 
     fn telex_w(&mut self, key: char, rules: &Rules) -> bool {
@@ -407,13 +440,7 @@ impl Word {
     }
 
     /// `ưo` or `uơ` followed by another letter is always `ươ`, as in `thương`.
-    fn pair_horns(&mut self, rules: &Rules) {
-        if self.literal {
-            return;
-        }
-        let Some(shape) = syllable::parse(&self.letters, rules.foreign) else {
-            return;
-        };
+    fn pair_horns(&mut self, shape: Shape) {
         let Some(u) = self.uo_pair(shape).filter(|u| u + 2 < self.letters.len()) else {
             return;
         };
