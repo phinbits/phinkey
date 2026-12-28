@@ -51,12 +51,18 @@ void GeneralPage::show_settings() {
   const Core &core = context_.core;
   check(IDC_VNI, read_text(core, "method") != "telex");
   check(IDC_TELEX, read_text(core, "method") == "telex");
-  check(IDC_MODERN, read_flag(core, "modern_tone"));
-  check(IDC_CLASSIC, !read_flag(core, "modern_tone"));
   for (const Flag &flag : kFlags) check(flag.id, read_flag(core, flag.setting));
   check(IDC_START_AT_LOGIN, read_flag(core, "start_at_login"));
   show_spelling();
   show_presets();
+  show_example();
+}
+
+// What to type into the field for trying the settings, in the method now in use.
+void GeneralPage::show_example() {
+  const wchar_t *example =
+      read_text(context_.core, "method") == "telex" ? S_SAMPLE_TELEX : S_SAMPLE_VNI;
+  SendMessageW(item(IDC_SAMPLE), EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(example));
 }
 
 // The options that need spell checking follow it.
@@ -86,9 +92,6 @@ void GeneralPage::on_command(int id, int code) {
     return choose_preset(static_cast<size_t>(preset));
   }
   if (id == IDC_VNI || id == IDC_TELEX) return choose_method(id);
-  if (id == IDC_MODERN || id == IDC_CLASSIC) {
-    return finish(write_flag(context_.core, "modern_tone", id == IDC_MODERN));
-  }
   if (id == IDC_START_AT_LOGIN) return set_start_at_login();
   if (id == IDC_CUSTOMISE_ICON) return customise_icon();
   for (const Flag &flag : kFlags) {
@@ -102,6 +105,7 @@ void GeneralPage::on_command(int id, int code) {
 void GeneralPage::choose_method(int id) {
   finish(context_.core.set(json_path({"method"}), id == IDC_VNI ? "\"vni\"" : "\"telex\""));
   show_spelling();
+  show_example();
 }
 
 void GeneralPage::set_start_at_login() {

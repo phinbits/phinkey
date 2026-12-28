@@ -6,10 +6,9 @@ struct AdvancedPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if model.usesTelex {
-                Columns { switching } right: { telex }
-            } else {
-                VStack(alignment: .leading, spacing: 10) { switching }
+            Columns { switching } right: {
+                tone
+                if model.usesTelex { telex }
             }
             VStack(alignment: .leading, spacing: 10) { data }
         }
@@ -32,8 +31,21 @@ struct AdvancedPage: View {
         }
     }
 
+    @ViewBuilder private var tone: some View {
+        Heading("Đặt dấu")
+        Card {
+            CardRow("Vị trí dấu") {
+                Picker("Vị trí dấu", selection: model.binding("modern_tone", default: true)) {
+                    Text("hoà, thuý").tag(true)
+                    Text("hòa, thúy").tag(false)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+        }
+    }
+
     @ViewBuilder private var telex: some View {
-        Heading("Telex")
+        Heading("Telex").padding(.top, 10)
         Check("Phím w ra ư", isOn: model.binding("telex_w", default: true))
         Check("Phím [ và ] ra ơ và ư", isOn: model.binding("telex_brackets", default: false))
     }

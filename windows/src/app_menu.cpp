@@ -23,6 +23,9 @@ MethodInUse method_in(const Core &core, const std::string &app) {
   if (!own.empty()) return {own, json_path({"apps", app, "method"})};
   return {read_text(core, "method"), json_path({"method"})};
 }
+std::wstring shown_name(const ProcessInfo &app) {
+  return app.name.empty() ? S_THIS_APP : app.name;
+}
 }  // namespace
 
 void App::on_tray(WPARAM wide, LPARAM data) {
@@ -47,7 +50,7 @@ void App::refresh_tray() {
     const std::string method = method_in(core_, narrow(front.name)).name;
     tip = fill(S_TIP_VIETNAMESE, method == "telex" ? S_MENU_TELEX : S_MENU_VNI);
   }
-  if (front.above_us) tip = fill(S_TIP_BLOCKED, front.name.empty() ? S_THIS_APP : front.name);
+  if (front.above_us) tip = fill(S_TIP_BLOCKED, shown_name(front));
   if (!tray_->show(icons_.get(vietnamese, front.above_us), tip)) {
     SetTimer(window_, kTrayTimer, kTrayRetryMs, nullptr);
     return;
@@ -61,8 +64,16 @@ void App::refresh_tray() {
 void App::open_menu(POINT at) {
   if (menu_open_) return;
   menu_open_ = true;
-  const std::string app = narrow(foreground_.front().name);
-  MenuState state{core_.vietnamese(), method_in(core_, app).name == "telex", is_elevated(), {}};
+  const ProcessInfo front = foreground_.front();
+  const std::string app = narrow(front.name);
+  MenuState state;
+  state.vietnamese = core_.vietnamese();
+  state.telex = method_in(core_, app).name == "telex";
+  state.elevated = is_elevated();
+  state.spell_check = read_flag(core_, "spell_check");
+  state.restore_misspelt = read_flag(core_, "restore_misspelt");
+  state.macros = read_flag(core_, "macros_enabled");
+  if (front.above_us) state.blocked_by = shown_name(front);
   if (!app.empty()) state.app = read_app(core_, app);
   const UINT command = show_tray_menu(window_, at, state);
   menu_open_ = false;
@@ -79,6 +90,14 @@ void App::choose(UINT command, const std::string &app) {
     case kMenuTelex:
       return report(core_.set(method_in(core_, app).path,
                               command == kMenuVni ? "\"vni\"" : "\"telex\""));
+    case kMenuSpellCheck:
+      return flip("spell_check");
+    case kMenuRestoreMisspelt:
+      return flip("restore_misspelt");
+    case kMenuMacros:
+      return flip("macros_enabled");
+    case kMenuMacroTable:
+      return settings_.show(SettingsTab::Macros);
     case kMenuSettings:
       return settings_.show();
     case kMenuElevate:
@@ -86,6 +105,10 @@ void App::choose(UINT command, const std::string &app) {
     case kMenuQuit:
       DestroyWindow(window_);
   }
+}
+
+void App::flip(const char *setting) {
+  report(write_flag(core_, setting, !read_flag(core_, setting)));
 }
 
 void App::set_language(bool vietnamese) {

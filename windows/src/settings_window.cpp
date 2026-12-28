@@ -13,16 +13,16 @@ namespace {
 
 constexpr UINT kRescale = WM_APP + 1;
 
+// In the order of SettingsTab.
 constexpr const wchar_t *kTabs[] = {S_TAB_GENERAL, S_TAB_APPS, S_TAB_MACROS, S_TAB_ADVANCED};
 
-// In the order of kTabs.
-std::unique_ptr<Page> make_page(int tab, PageContext &context) {
+std::unique_ptr<Page> make_page(SettingsTab tab, PageContext &context) {
   switch (tab) {
-    case 1:
+    case SettingsTab::Apps:
       return std::make_unique<AppsPage>(context);
-    case 2:
+    case SettingsTab::Macros:
       return std::make_unique<MacrosPage>(context);
-    case 3:
+    case SettingsTab::Advanced:
       return std::make_unique<AdvancedPage>(context);
     default:
       return std::make_unique<GeneralPage>(context);
@@ -31,15 +31,25 @@ std::unique_ptr<Page> make_page(int tab, PageContext &context) {
 
 }  // namespace
 
-void SettingsWindow::show() {
+void SettingsWindow::show(std::optional<SettingsTab> tab) {
   if (!window_) {
     CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_SETTINGS), nullptr,
                        on_message, reinterpret_cast<LPARAM>(this));
     if (!window_) return show_problem(nullptr, error_text(GetLastError()));
   }
+  if (tab) select(*tab);
   ShowWindow(window_, IsIconic(window_) ? SW_RESTORE : SW_SHOW);
   // A dialog of the window stays in front of it.
   SetForegroundWindow(GetLastActivePopup(window_));
+}
+
+// While a dialog of the page is open, the page is still running the command that opened it.
+void SettingsWindow::select(SettingsTab tab) {
+  const HWND tabs = GetDlgItem(window_, IDC_TABS);
+  const int index = static_cast<int>(tab);
+  if (!IsWindowEnabled(window_) || TabCtrl_GetCurSel(tabs) == index) return;
+  TabCtrl_SetCurSel(tabs, index);
+  open_page();
 }
 
 void SettingsWindow::refresh() {
@@ -112,7 +122,7 @@ void SettingsWindow::set_icons() {
 void SettingsWindow::open_page() {
   const HWND tabs = GetDlgItem(window_, IDC_TABS);
   page_.reset();
-  page_ = make_page(TabCtrl_GetCurSel(tabs), context_);
+  page_ = make_page(static_cast<SettingsTab>(TabCtrl_GetCurSel(tabs)), context_);
   const HWND page = page_->open(window_);
   if (!page) return show_problem(window_, error_text(GetLastError()));
   fit(page);

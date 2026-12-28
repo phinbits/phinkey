@@ -157,6 +157,11 @@ void draw_warning(Graphics &graphics, int size) {
   const Pen edge(opaque(0x1A1A1A), std::max(1.0f, static_cast<REAL>(size) / 24));
   graphics.FillPolygon(&yellow, corners, 3);
   graphics.DrawPolygon(&edge, corners, 3);
+  const SolidBrush dark(opaque(0x1A1A1A));
+  const REAL thick = std::max(1.0f, std::round(side * 0.12f));
+  const REAL left = std::round(at + (side - thick) / 2);
+  graphics.FillRectangle(&dark, left, at + side * 0.36f, thick, side * 0.3f);
+  graphics.FillRectangle(&dark, left, at + side * 0.74f, thick, thick);
 }
 
 std::wstring draw_content(Graphics &graphics, const IconRequest &request) {

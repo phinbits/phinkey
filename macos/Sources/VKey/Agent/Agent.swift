@@ -35,13 +35,13 @@ final class Agent: NSObject, NSApplicationDelegate {
         if isFirstRun {
             showWindow(welcome: true)
         } else if !health.isTrusted || Restart.happened {
-            openSettings()
+            openSettings(nil)
         }
     }
 
     /// macOS can hide a menu bar icon behind the notch, so opening the app again shows the settings.
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
-        openSettings()
+        openSettings(nil)
         return false
     }
 
@@ -112,10 +112,10 @@ extension Agent: TrayActions {
         playSwitchSound()
     }
 
-    func openSettings() { showWindow(welcome: false) }
+    func openSettings(_ tab: SettingsTab?) { showWindow(tab) }
 
-    private func showWindow(welcome: Bool) {
-        SettingsProcess.show(welcome: welcome) { problem in Alert.show("Không mở được cửa sổ cài đặt", problem) }
+    private func showWindow(_ tab: SettingsTab? = nil, welcome: Bool = false) {
+        SettingsProcess.show(tab, welcome: welcome) { problem in Alert.show("Không mở được cửa sổ cài đặt", problem) }
     }
 
     func changeRule(_ path: [String], _ value: Any) {

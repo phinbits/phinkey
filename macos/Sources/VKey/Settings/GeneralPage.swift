@@ -4,22 +4,17 @@ import SwiftUI
 struct GeneralPage: View {
     @ObservedObject var model: SettingsModel
     @State private var isDesigningIcon = false
+    @State private var sample = ""
 
     private var isTelex: Bool { model.method == "telex" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Columns { method } right: { shortcuts }
+            VStack(alignment: .leading, spacing: 10) { method }
             Columns { typing } right: { SpellingOptions(model: model) }
-            VStack(alignment: .leading, spacing: 10) {
-                Heading("Hệ thống")
-                Columns {
-                    Check("Khởi động cùng máy", isOn: model.binding("start_at_login", default: false))
-                } right: {
-                    Check("Âm thanh khi chuyển ngôn ngữ", isOn: model.binding("switch_sound", default: false))
-                }
-            }
+            VStack(alignment: .leading, spacing: 10) { system }
             icon
+            VStack(alignment: .leading, spacing: 10) { trial }
         }
         .padding(20)
     }
@@ -29,19 +24,6 @@ struct GeneralPage: View {
         Card {
             CardRow("Kiểu gõ") { MethodPicker(model: model) }
             Divider()
-            CardRow("Vị trí dấu") {
-                Picker("Vị trí dấu", selection: model.binding("modern_tone", default: true)) {
-                    Text("hoà, thuý").tag(true)
-                    Text("hòa, thúy").tag(false)
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-            }
-        }
-    }
-
-    @ViewBuilder private var shortcuts: some View {
-        Heading("Phím tắt")
-        Card {
             CardRow {
                 HotkeyField(hotkey: model.binding("switch_hotkey", default: ""))
             } name: {
@@ -56,6 +38,17 @@ struct GeneralPage: View {
         }
     }
 
+    @ViewBuilder private var system: some View {
+        Heading("Hệ thống")
+        Columns {
+            Check("Khởi động cùng máy", isOn: model.binding("start_at_login", default: false))
+            Check("Hiện ổ khoá khi bàn phím bị khoá", isOn: model.binding("lock_badge", default: true))
+                .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó \(appName) không gõ được, dù có hiện ổ khoá hay không.")
+        } right: {
+            Check("Âm thanh khi chuyển ngôn ngữ", isOn: model.binding("switch_sound", default: false))
+        }
+    }
+
     @ViewBuilder private var typing: some View {
         Heading("Khi gõ")
         Check("Đặt dấu tự do", isOn: model.binding("free_marking", default: true))
@@ -64,6 +57,13 @@ struct GeneralPage: View {
         Check("Tự chuyển sang tiếng Việt", isOn: model.binding("auto_switch", default: false))
             .help(
                 "Khi gõ \(isTelex ? "vieetj" : "vie6t5") mà đang để tiếng Anh, từ vừa gõ được sửa luôn. Phím tắt khôi phục trả lại cả từ và tiếng Anh.")
+    }
+
+    /// A place to try the settings above without leaving the window.
+    @ViewBuilder private var trial: some View {
+        Heading("Gõ thử")
+        TextField("Gõ thử", text: $sample, prompt: Text("Ví dụ: \(isTelex ? "tieengs vieetj" : "tie6ng1 vie6t5")"))
+            .textFieldStyle(.roundedBorder).controlSize(.large).labelsHidden()
     }
 
     private var icon: some View {

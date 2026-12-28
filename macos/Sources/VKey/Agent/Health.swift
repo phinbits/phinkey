@@ -7,14 +7,21 @@ final class Health {
         case working
         case needsPermission
         /// Another app switched on Secure Input, which hides the keyboard from everyone else.
-        case blocked(by: String)
+        case blocked(by: String?)
 
         var explanation: String? {
             switch self {
             case .working: nil
             case .needsPermission: "\(appName) cần quyền Trợ năng (Accessibility) để gõ tiếng Việt"
-            case .blocked(let app): "Tạm dừng gõ: \(app) đang khoá bàn phím, thường là để nhập mật khẩu"
+            case .blocked(let app): "\(appName) tạm dừng: \(app ?? "một ứng dụng khác") đang khoá bàn phím"
             }
+        }
+
+        /// What the user can do about it, when the explanation isn't already a button.
+        var advice: String? {
+            guard case .blocked(let app) = self else { return nil }
+            guard let app else { return "Bấm ra ngoài ô mật khẩu đang mở" }
+            return "Bấm ra ngoài ô mật khẩu trong \(app), hoặc thoát \(app)"
         }
     }
 
@@ -78,7 +85,7 @@ final class Health {
             guard tap.start() else { return .needsPermission }
             core.jump()
         }
-        return IsSecureEventInputEnabled() ? .blocked(by: secureInputOwner() ?? "một ứng dụng khác") : .working
+        return IsSecureEventInputEnabled() ? .blocked(by: secureInputOwner()) : .working
     }
 
     /// Asks every third check, because each question starts a process.
@@ -101,12 +108,14 @@ final class Health {
         Alert.show("\(appName) không tự khởi động lại được. Hãy thoát rồi mở lại", error.localizedDescription)
     }
 
+    /// Nil when macOS doesn't say, or names the login window, which it also does for a lock left by another app.
     private func secureInputOwner() -> String? {
         let root = IORegistryGetRootEntry(kIOMainPortDefault)
         defer { IOObjectRelease(root) }
         let users = IORegistryEntryCreateCFProperty(root, "IOConsoleUsers" as CFString, kCFAllocatorDefault, 0)?
             .takeRetainedValue() as? [[String: Any]]
         let pid = users?.lazy.compactMap { $0["kCGSSessionSecureInputPID"] as? pid_t }.first
-        return pid.flatMap(NSRunningApplication.init(processIdentifier:))?.localizedName
+        let owner = pid.flatMap(NSRunningApplication.init(processIdentifier:))
+        return owner?.bundleIdentifier == "com.apple.loginwindow" ? nil : owner?.localizedName
     }
 }

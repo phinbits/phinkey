@@ -8,11 +8,43 @@ enum IconRenderer {
     /// A long text or a wide picture must not push the other icons off the menu bar.
     private static let maxWidth: CGFloat = 72
 
-    static let warning: NSImage = {
-        let image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "\(appName) chưa gõ được")!
-        image.isTemplate = true
+    /// Why typing doesn't work.
+    enum Badge {
+        case locked, warning
+
+        fileprivate var symbol: String {
+            switch self {
+            case .locked: "lock.fill"
+            case .warning: "exclamationmark.triangle.fill"
+            }
+        }
+    }
+
+    /// Adds a badge in the bottom right corner. The icon gets wider, so that its letter stays readable.
+    static func badged(_ icon: NSImage, _ badge: Badge) -> NSImage {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+        let symbol = NSImage(systemSymbolName: badge.symbol, accessibilityDescription: nil)!.withSymbolConfiguration(configuration)!
+        // An icon with its own colours can't follow the menu bar, so its badge has to stand out on any.
+        let mark = icon.isTemplate ? symbol : tinted(symbol, .systemYellow)
+        let edge = tinted(symbol, .black)
+        let size = NSSize(width: icon.size.width + ceil(symbol.size.width / 2), height: height)
+        let image = NSImage(size: size, flipped: false) { bounds in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            icon.draw(in: NSRect(origin: .zero, size: icon.size))
+            let corner = NSRect(origin: NSPoint(x: bounds.maxX - symbol.size.width - 1, y: 0), size: symbol.size)
+            for angle in stride(from: 0, to: 2 * CGFloat.pi, by: .pi / 8) {
+                let place = corner.offsetBy(dx: cos(angle), dy: sin(angle))
+                edge.draw(in: place, from: .zero, operation: icon.isTemplate ? .destinationOut : .sourceOver, fraction: 1)
+            }
+            mark.draw(in: corner)
+            context.endTransparencyLayer()
+            return true
+        }
+        image.isTemplate = icon.isTemplate
+        image.accessibilityDescription = "\(appName) chưa gõ được"
         return image
-    }()
+    }
 
     static func image(_ style: IconStyle) -> NSImage {
         let foreground = color(style.foreground)

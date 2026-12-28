@@ -38,6 +38,8 @@ void AdvancedPage::refresh() {
 void AdvancedPage::show_settings() {
   const Core &core = context_.core;
   choose(IDC_START_LANGUAGE, read_flag(core, "start_vietnamese") ? 0 : 1);
+  check(IDC_MODERN, read_flag(core, "modern_tone"));
+  check(IDC_CLASSIC, !read_flag(core, "modern_tone"));
   check(IDC_TELEX_W, read_flag(core, "telex_w"));
   check(IDC_TELEX_BRACKETS, read_flag(core, "telex_brackets"));
   const bool telex = telex_used(core);
@@ -61,6 +63,9 @@ void AdvancedPage::on_command(int id, int code) {
   }
   if (code != BN_CLICKED) return;
   switch (id) {
+    case IDC_MODERN:
+    case IDC_CLASSIC:
+      return finish(write_flag(context_.core, "modern_tone", id == IDC_MODERN));
     case IDC_TELEX_W:
       return save_check(id, "telex_w");
     case IDC_TELEX_BRACKETS:
