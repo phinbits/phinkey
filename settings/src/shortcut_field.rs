@@ -28,7 +28,7 @@ impl ShortcutField {
         let is_on = state.recorder.is_on(setting);
         let (label, ink) = match shortcut {
             _ if is_on => ("Nhấn phím…".to_owned(), look.text),
-            "" => ("Chưa đặt".to_owned(), look.quiet),
+            "" => ("Đặt phím tắt".to_owned(), look.quiet),
             _ => (shortcut::label(shortcut, state.platform), look.text),
         };
         let record = row()
