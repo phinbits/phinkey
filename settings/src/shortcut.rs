@@ -1,6 +1,6 @@
 //! Records a shortcut and writes it the way the core reads it, such as "ctrl+shift" or "cmd+z".
 
-use rune::{Key, KeyEvent, Mods};
+use rune::{Key, KeyEvent, Modifier, Mods};
 
 use crate::platform::Platform;
 
@@ -8,7 +8,6 @@ use crate::platform::Platform;
 pub struct Recorder {
     field: Option<&'static str>,
     allows_escape: bool,
-    held: Held,
 }
 
 /// The core's four modifiers. Rune's `cmd` is Ctrl on Windows, so `logo` stands for it here.
@@ -22,8 +21,17 @@ impl Held {
         Held([mods.ctrl, mods.alt, mods.shift, mods.logo])
     }
 
-    fn contains(self, other: Held) -> bool {
-        (0..4).all(|i| self.0[i] || !other.0[i])
+    /// With the modifier just let go, `None` for one the core has no name for, such as Fn.
+    fn and(mut self, modifier: Modifier) -> Option<Held> {
+        let i = match modifier {
+            Modifier::ControlLeft | Modifier::ControlRight => 0,
+            Modifier::AltLeft | Modifier::AltRight => 1,
+            Modifier::ShiftLeft | Modifier::ShiftRight => 2,
+            Modifier::SuperLeft | Modifier::SuperRight => 3,
+            _ => return None,
+        };
+        self.0[i] = true;
+        Some(self)
     }
 
     fn with(self, key: Option<&str>) -> String {
@@ -44,7 +52,6 @@ impl Recorder {
         *self = Recorder {
             field: Some(field),
             allows_escape,
-            held: Held::default(),
         };
     }
 
@@ -61,15 +68,17 @@ impl Recorder {
     }
 
     /// `base` is the letter on the key, whatever the modifiers make of it.
-    pub fn press(&mut self, event: &KeyEvent, base: Option<char>) -> Step {
+    pub fn take(&self, event: &KeyEvent, base: Option<char>) -> Step {
         let held = Held::new(event.mods);
         let key = match &event.key {
-            // Modifiers alone count too, once one is let go.
-            Key::Modifier { .. } if held.contains(self.held) => {
-                self.held = held;
-                return Step::Going;
+            // Modifiers alone count too: the first one let go shows all that were held.
+            Key::Modifier {
+                modifier,
+                pressed: false,
+            } => {
+                let all = held.and(*modifier);
+                return all.map_or(Step::Going, |all| Step::Done(all.with(None)));
             }
-            Key::Modifier { .. } => return Step::Done(self.held.with(None)),
             Key::Escape if held == Held::default() && !self.allows_escape => {
                 return Step::Cancelled;
             }
@@ -135,7 +144,6 @@ pub fn label(shortcut: &str, platform: Platform) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::Modifier;
 
     fn mods(names: &[&str]) -> Mods {
         let has = |name| names.contains(&name);
@@ -149,13 +157,13 @@ mod tests {
         }
     }
 
-    fn modifier(held: &[&str], pressed: bool) -> KeyEvent {
+    fn released(modifier: Modifier, still_held: &[&str]) -> KeyEvent {
         KeyEvent {
             key: Key::Modifier {
-                modifier: Modifier::ShiftLeft,
-                pressed,
+                modifier,
+                pressed: false,
             },
-            mods: mods(held),
+            mods: mods(still_held),
         }
     }
 
@@ -167,25 +175,20 @@ mod tests {
 
     #[test]
     fn modifiers_alone_count_once_let_go() {
-        let mut recorder = recorder(false);
+        let take = |event| recorder(false).take(&event, None);
+        let done = |shortcut: &str| Step::Done(shortcut.into());
         assert_eq!(
-            recorder.press(&modifier(&["ctrl"], true), None),
-            Step::Going
+            take(released(Modifier::ShiftLeft, &["ctrl"])),
+            done("ctrl+shift")
         );
-        assert_eq!(
-            recorder.press(&modifier(&["ctrl", "shift"], true), None),
-            Step::Going
-        );
-        assert_eq!(
-            recorder.press(&modifier(&["shift"], false), None),
-            Step::Done("ctrl+shift".into())
-        );
+        assert_eq!(take(released(Modifier::ControlRight, &[])), done("ctrl"));
+        assert_eq!(take(released(Modifier::Fn, &[])), Step::Going);
     }
 
     #[test]
     fn a_key_is_named_by_its_letter() {
         let press = |key, held: &[&str], base| {
-            recorder(false).press(
+            recorder(false).take(
                 &KeyEvent {
                     key,
                     mods: mods(held),
@@ -214,11 +217,8 @@ mod tests {
             key: Key::Escape,
             mods: Mods::default(),
         };
-        assert_eq!(recorder(false).press(&escape, None), Step::Cancelled);
-        assert_eq!(
-            recorder(true).press(&escape, None),
-            Step::Done("esc".into())
-        );
+        assert_eq!(recorder(false).take(&escape, None), Step::Cancelled);
+        assert_eq!(recorder(true).take(&escape, None), Step::Done("esc".into()));
     }
 
     #[test]

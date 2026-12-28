@@ -11,7 +11,7 @@ use crate::parts::{
 use crate::platform::Platform;
 use crate::state::State;
 
-pub const WIDTH: f32 = 680.0;
+pub const WIDTH: f32 = 560.0;
 const METHODS: &[(&str, &str)] = &[("VNI", "vni"), ("Telex", "telex")];
 
 pub fn view(state: &State, cx: &mut Cx<State>) -> El {
@@ -154,9 +154,9 @@ fn sample(state: &State, look: &Look) -> El {
         .placeholder(format!("Ví dụ: {hint}"), look.quiet)
         .color(look.text)
         .w_full()
-        .h(40.0)
+        .h(30.0)
         .px(INSET)
-        .py(10.0)
+        .py(6.0)
         .radius(CORNER)
         .fill(look.group)
         .border(1.0, look.control_edge)

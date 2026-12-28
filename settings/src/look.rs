@@ -11,11 +11,11 @@ pub const NEAR: f32 = 8.0;
 /// Inside a group, from its edge to its text.
 pub const INSET: f32 = 12.0;
 /// Between groups, and around the page.
-pub const APART: f32 = 24.0;
-pub const ROW: f32 = 36.0;
+pub const APART: f32 = 16.0;
+pub const ROW: f32 = 28.0;
 /// For rows that hold a control taller than a box to tick.
-pub const TALL_ROW: f32 = 44.0;
-pub const CORNER: f32 = 10.0;
+pub const TALL_ROW: f32 = 36.0;
+pub const CORNER: f32 = 8.0;
 
 pub struct Look {
     pub kit: Kit,
@@ -52,6 +52,7 @@ impl Look {
             fill: accent,
             border: accent,
             mark: Color::WHITE,
+            size: 14.0,
             unchecked_border: Some(control_edge),
             ..CheckboxColors::kit(&kit)
         });
@@ -69,15 +70,15 @@ impl Look {
 }
 
 pub fn body() -> TextStyle {
-    TextStyle::new(14.0, 400.0).lh(20.0)
+    TextStyle::new(13.0, 400.0).lh(18.0)
 }
 
 pub fn heading() -> TextStyle {
-    TextStyle::new(14.0, 600.0).lh(20.0)
+    TextStyle::new(13.0, 600.0).lh(18.0)
 }
 
 pub fn caption() -> TextStyle {
-    TextStyle::new(12.0, 400.0).lh(16.0)
+    TextStyle::new(11.0, 400.0).lh(14.0)
 }
 
 #[cfg(test)]

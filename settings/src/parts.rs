@@ -9,18 +9,18 @@ use crate::look::{APART, CORNER, INSET, Look, NEAR, ROW, TALL_ROW, body, caption
 use crate::shortcut;
 use crate::state::State;
 
-const FIELD: f32 = 128.0;
-const CONTROL: f32 = 28.0;
+const FIELD: f32 = 112.0;
+const CONTROL: f32 = 24.0;
 const CONTROL_CORNER: f32 = 6.0;
 /// How far an option moves in under the one it needs.
-const INDENT: f32 = 24.0;
+const INDENT: f32 = 20.0;
 
 /// A title and the group below it.
 pub fn section(title: &str, group: El, look: &Look) -> El {
     let title = text(title.to_owned()).font(heading()).color(look.text);
     // In line with the text inside the group.
     let title = row().pl(INSET).child(title);
-    col().w_full().gap(NEAR).child(title).child(group)
+    col().w_full().gap(4.0).child(title).child(group)
 }
 
 /// Two halves of the same width, side by side.
@@ -243,7 +243,7 @@ pub fn preset_tile(preset: &'static Preset, state: &State, look: &Look) -> El {
     };
     let frame = row()
         .w_full()
-        .h(48.0)
+        .h(36.0)
         .center()
         .radius(CORNER)
         .fill(look.group)

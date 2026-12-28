@@ -36,7 +36,7 @@ fn main() {
         ],
         ..AppSpec::new(
             "Cài đặt VNKey (bản thử)",
-            (page::WIDTH, 640.0),
+            (page::WIDTH, 560.0),
             State::new,
             page::view,
         )

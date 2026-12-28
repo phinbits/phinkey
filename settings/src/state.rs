@@ -111,7 +111,7 @@ impl State {
         if !self.recorder.is_recording() {
             return false;
         }
-        match self.recorder.press(event, tx.key_base()) {
+        match self.recorder.take(event, tx.key_base()) {
             Step::Going => {}
             Step::Cancelled => drop(self.stop_recording()),
             Step::Done(shortcut) => {
@@ -123,7 +123,7 @@ impl State {
         true
     }
 
-    /// Rune reports a modifier let go only here.
+    /// Rune reports modifiers only here, once let go.
     pub fn on_key_up(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
         matches!(event.key, Key::Modifier { .. }) && self.on_key(event, tx)
     }
