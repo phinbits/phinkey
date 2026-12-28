@@ -9,16 +9,9 @@ struct GeneralPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Columns { method } right: { shortcuts }
+            VStack(alignment: .leading, spacing: 10) { method }
             Columns { typing } right: { SpellingOptions(model: model) }
-            VStack(alignment: .leading, spacing: 10) {
-                Heading("Hệ thống")
-                Columns {
-                    Check("Khởi động cùng máy", isOn: model.binding("start_at_login", default: false))
-                } right: {
-                    Check("Âm thanh khi chuyển ngôn ngữ", isOn: model.binding("switch_sound", default: false))
-                }
-            }
+            VStack(alignment: .leading, spacing: 10) { system }
             icon
         }
         .padding(20)
@@ -29,19 +22,6 @@ struct GeneralPage: View {
         Card {
             CardRow("Kiểu gõ") { MethodPicker(model: model) }
             Divider()
-            CardRow("Vị trí dấu") {
-                Picker("Vị trí dấu", selection: model.binding("modern_tone", default: true)) {
-                    Text("hoà, thuý").tag(true)
-                    Text("hòa, thúy").tag(false)
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-            }
-        }
-    }
-
-    @ViewBuilder private var shortcuts: some View {
-        Heading("Phím tắt")
-        Card {
             CardRow {
                 HotkeyField(hotkey: model.binding("switch_hotkey", default: ""))
             } name: {
@@ -53,6 +33,17 @@ struct GeneralPage: View {
             } name: {
                 Text("Khôi phục từ đang gõ").help("Trả lại các phím đã gõ. Chỉ dùng riêng Ctrl, Option hoặc Command cũng được.")
             }
+        }
+    }
+
+    @ViewBuilder private var system: some View {
+        Heading("Hệ thống")
+        Columns {
+            Check("Khởi động cùng máy", isOn: model.binding("start_at_login", default: false))
+            Check("Hiện ổ khoá khi bàn phím bị khoá", isOn: model.binding("lock_badge", default: true))
+                .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó \(appName) không gõ được, dù có hiện ổ khoá hay không.")
+        } right: {
+            Check("Âm thanh khi chuyển ngôn ngữ", isOn: model.binding("switch_sound", default: false))
         }
     }
 
@@ -74,8 +65,6 @@ struct GeneralPage: View {
                 Button("Tuỳ chỉnh…") { isDesigningIcon = true }
             }
             PresetStrip(model: model)
-            Check("Hiện ổ khoá khi bàn phím bị khoá", isOn: model.binding("lock_badge", default: true))
-                .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó \(appName) không gõ được, dù có hiện ổ khoá hay không.")
         }
         .sheet(isPresented: $isDesigningIcon) { IconDesigner(model: model) }
     }

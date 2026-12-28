@@ -14,6 +14,7 @@ enum MenuCommand : UINT {
   kMenuSpellCheck,
   kMenuRestoreMisspelt,
   kMenuMacros,
+  kMenuMacroTable,
   kMenuSettings,
   kMenuElevate,
   kMenuQuit,

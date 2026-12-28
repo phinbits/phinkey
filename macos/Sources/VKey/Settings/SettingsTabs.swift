@@ -17,6 +17,14 @@ final class SettingsTabs: NSTabViewController {
         if page === selectedPage { fit(animated: true) }
     }
 
+    /// A sheet belongs to the page under it, so while one is open the tab stays.
+    func show(_ name: String?) {
+        guard let tab = name.flatMap(SettingsTab.init), let index = SettingsTab.allCases.firstIndex(of: tab),
+            view.window?.attachedSheet == nil
+        else { return }
+        selectedTabViewItemIndex = index
+    }
+
     private var selectedPage: NSViewController? {
         tabViewItems.indices.contains(selectedTabViewItemIndex) ? tabViewItems[selectedTabViewItemIndex].viewController : nil
     }

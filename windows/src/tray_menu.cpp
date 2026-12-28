@@ -65,6 +65,7 @@ UINT show_tray_menu(HWND owner, POINT at, const MenuState &state) {
   add_option(menu.get(), kMenuRestoreMisspelt, S_RESTORE_MISSPELT, state.restore_misspelt,
              state.spell_check);
   add_option(menu.get(), kMenuMacros, S_MACROS_ENABLED, state.macros);
+  add(menu.get(), kMenuMacroTable, S_MENU_MACRO_TABLE);
   add_line(menu.get());
   if (!state.app.id.empty()) add_app_rule(menu.get(), state.app);
   add(menu.get(), kMenuSettings, S_MENU_SETTINGS);

@@ -2,7 +2,7 @@ import AppKit
 
 protocol TrayActions: AnyObject {
     func languageSwitched()
-    func openSettings()
+    func openSettings(_ tab: SettingsTab?)
     func changeRule(_ path: [String], _ value: Any)
 }
 
@@ -79,8 +79,7 @@ final class Tray: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         addTypingOptions(to: menu)
         menu.addItem(.separator())
-        addAppRule(to: menu)
-        add(to: menu, "Cài đặt…") { [weak self] in self?.actions.openSettings() }
+        add(to: menu, "Cài đặt…") { [weak self] in self?.actions.openSettings(nil) }
         menu.addItem(.separator())
         add(to: menu, "Thoát \(appName)") { NSApp.terminate(nil) }
     }
@@ -101,6 +100,7 @@ final class Tray: NSObject, NSMenuDelegate {
         addOption("Kiểm tra chính tả", "spell_check", true)
         addOption("Tự động khôi phục với từ sai", "restore_misspelt", isOn("spell_check"))
         addOption("Bật gõ tắt", "macros_enabled", true)
+        add(to: menu, "Bảng gõ tắt…") { [weak self] in self?.actions.openSettings(.macros) }
     }
 
     private func setVietnamese(_ vietnamese: Bool) {
@@ -121,24 +121,6 @@ final class Tray: NSObject, NSMenuDelegate {
             }
         }
         if menu.numberOfItems > 0 { menu.addItem(.separator()) }
-    }
-
-    private func addAppRule(to menu: NSMenu) {
-        guard let app = apps.current else { return }
-        let id = app.id.lowercased()
-        let rule = core.get(["apps", id]) as? [String: Any]
-        let pinned = rule?["pinned"] as? Bool ?? false
-        // The language now can be a temporary one, or that of our own settings window.
-        let remembers = pinned || core.get(["per_app_memory"]) as? Bool == true
-        let vietnamese = (remembers ? rule?["vietnamese"] as? Bool : nil) ?? core.vietnamese
-        let language = vietnamese ? "tiếng Việt" : "tiếng Anh"
-        add(to: menu, "\(app.name): luôn bắt đầu bằng \(language)", checked: pinned) { [weak self] in
-            var next = rule ?? [:]
-            next["vietnamese"] = vietnamese
-            next["pinned"] = !pinned
-            self?.actions.changeRule(["apps", id], next)
-        }
-        menu.addItem(.separator())
     }
 
     private func add(to menu: NSMenu, _ title: String, checked: Bool = false, action: (() -> Void)?) {

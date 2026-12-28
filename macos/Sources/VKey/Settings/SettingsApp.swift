@@ -5,12 +5,14 @@ import SwiftUI
 final class SettingsApp: NSObject, NSApplicationDelegate {
     static let welcomeArgument = "--welcome"
     private var window: NSWindow!
+    private var tabRequests: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.mainMenu = menu()
         let isWelcome = CommandLine.arguments.contains(SettingsApp.welcomeArgument)
         window = NSWindow(contentViewController: isWelcome ? welcome() : tabs())
+        if let tabs = window.contentViewController as? SettingsTabs { followRequests(tabs) }
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.toolbarStyle = .preference
         window.center()
@@ -24,6 +26,15 @@ final class SettingsApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
+
+    /// The menu can ask for a tab when it starts the window, and again while it is open.
+    private func followRequests(_ tabs: SettingsTabs) {
+        let asked = CommandLine.arguments.first { $0.hasPrefix(SettingsTab.argument) }
+        tabs.show(asked.map { String($0.dropFirst(SettingsTab.argument.count)) })
+        tabRequests = DistributedNotificationCenter.default().addObserver(
+            forName: SettingsTab.request, object: nil, queue: .main
+        ) { [weak tabs] in tabs?.show($0.object as? String) }
+    }
 
     private func welcome() -> NSViewController {
         let host = NSHostingController(rootView: WelcomePage(model: SettingsModel()))
@@ -45,10 +56,14 @@ final class SettingsApp: NSObject, NSApplicationDelegate {
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             tabs.addTabViewItem(item)
         }
-        add("Chung", "gearshape", AnyView(GeneralPage(model: model)))
-        add("Ứng dụng", "square.grid.2x2", AnyView(AppsPage(model: model)))
-        add("Gõ tắt", "text.badge.plus", AnyView(MacrosPage(model: model)))
-        add("Nâng cao", "slider.horizontal.3", AnyView(AdvancedPage(model: model)))
+        for tab in SettingsTab.allCases {
+            switch tab {
+            case .general: add("Chung", "gearshape", AnyView(GeneralPage(model: model)))
+            case .apps: add("Ứng dụng", "square.grid.2x2", AnyView(AppsPage(model: model)))
+            case .macros: add("Gõ tắt", "text.badge.plus", AnyView(MacrosPage(model: model)))
+            case .advanced: add("Nâng cao", "slider.horizontal.3", AnyView(AdvancedPage(model: model)))
+            }
+        }
         return tabs
     }
 

@@ -51,8 +51,6 @@ void GeneralPage::show_settings() {
   const Core &core = context_.core;
   check(IDC_VNI, read_text(core, "method") != "telex");
   check(IDC_TELEX, read_text(core, "method") == "telex");
-  check(IDC_MODERN, read_flag(core, "modern_tone"));
-  check(IDC_CLASSIC, !read_flag(core, "modern_tone"));
   for (const Flag &flag : kFlags) check(flag.id, read_flag(core, flag.setting));
   check(IDC_START_AT_LOGIN, read_flag(core, "start_at_login"));
   show_spelling();
@@ -86,9 +84,6 @@ void GeneralPage::on_command(int id, int code) {
     return choose_preset(static_cast<size_t>(preset));
   }
   if (id == IDC_VNI || id == IDC_TELEX) return choose_method(id);
-  if (id == IDC_MODERN || id == IDC_CLASSIC) {
-    return finish(write_flag(context_.core, "modern_tone", id == IDC_MODERN));
-  }
   if (id == IDC_START_AT_LOGIN) return set_start_at_login();
   if (id == IDC_CUSTOMISE_ICON) return customise_icon();
   for (const Flag &flag : kFlags) {

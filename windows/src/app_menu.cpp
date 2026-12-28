@@ -96,6 +96,8 @@ void App::choose(UINT command, const std::string &app) {
       return flip("restore_misspelt");
     case kMenuMacros:
       return flip("macros_enabled");
+    case kMenuMacroTable:
+      return settings_.show(SettingsTab::Macros);
     case kMenuSettings:
       return settings_.show();
     case kMenuElevate:
