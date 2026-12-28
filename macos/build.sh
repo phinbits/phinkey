@@ -12,8 +12,9 @@ touch macos/Sources/CVKey/empty.c
 swift build -c release --package-path macos
 
 app=build/$app_file.app
-mkdir -p $app/Contents/MacOS
+mkdir -p $app/Contents/MacOS $app/Contents/Resources
 cp macos/Info.plist $app/Contents/Info.plist
+cp macos/AppIcon.icns $app/Contents/Resources/
 for key value in CFBundleName $app_name CFBundleExecutable $app_file \
   CFBundleShortVersionString $app_version CFBundleVersion $app_version; do
   plutil -insert $key -string $value $app/Contents/Info.plist

@@ -34,6 +34,9 @@ use platform::Platform;
 use state::State;
 
 const REFRESH: Duration = Duration::from_secs(1);
+/// Its number in `icon.rc`.
+#[cfg(windows)]
+const APP_ICON: u16 = 1;
 
 fn main() {
     let spec = AppSpec::<State> {
@@ -73,6 +76,8 @@ fn main() {
             page::view,
         )
     };
+    #[cfg(windows)]
+    rune::set_app_icon_resource(APP_ICON);
     let app = App::new(spec);
     let handle = app.handle();
     app.window_options(WindowOptions::default().resizable(false))

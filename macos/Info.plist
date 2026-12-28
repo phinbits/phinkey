@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key><string>dev.vkey.VKey</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleDevelopmentRegion</key><string>vi</string>
 	<key>CFBundleLocalizations</key><array><string>vi</string></array>
