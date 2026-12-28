@@ -1,10 +1,10 @@
 //! The fields that show a shortcut and record a new one.
 
-use rune::{El, row, text};
+use rune::{El, col, row, text};
 use serde_json::Value;
 
 use crate::look::{Look, NEAR, body, caption};
-use crate::parts::{CONTROL, CONTROL_CORNER, FIELD};
+use crate::parts::{CONTROL, CONTROL_CORNER};
 use crate::shortcut;
 use crate::state::State;
 
@@ -55,7 +55,7 @@ impl ShortcutField {
             (1.0, look.control_edge)
         };
         row()
-            .w(FIELD)
+            .w_full()
             .h(CONTROL)
             .center_y()
             .radius(CONTROL_CORNER)
@@ -65,7 +65,7 @@ impl ShortcutField {
     }
 }
 
-/// The main shortcut, and a second one for those who add it.
+/// The main shortcut, and below it a second one for those who add it.
 pub fn switch_shortcuts(state: &State, look: &Look) -> El {
     const SECOND: &str = "switch_hotkey_2";
     let field = |setting, name| {
@@ -76,21 +76,17 @@ pub fn switch_shortcuts(state: &State, look: &Look) -> El {
         }
         .build(state, look)
     };
-    let has_second = !state.text(SECOND).is_empty() || state.recorder.is_on(SECOND);
-    let second = if has_second {
-        field(SECOND, "Phím chuyển thứ hai")
-    } else {
-        small_button("+", "Thêm phím chuyển thứ hai", look)
-            .key("add-shortcut")
-            .border(1.0, look.control_edge)
-            .on_press(|state: &mut State| state.toggle_recording(SECOND, false))
-    };
-    // As wide without the second one, so that nothing moves when it is added.
-    row()
-        .w(FIELD * 2.0 + NEAR)
-        .gap(NEAR)
-        .child(field("switch_hotkey", "Chuyển Việt – Anh"))
-        .child(second)
+    let first = field("switch_hotkey", "Chuyển Việt – Anh");
+    if !state.text(SECOND).is_empty() || state.recorder.is_on(SECOND) {
+        let second = field(SECOND, "Phím chuyển thứ hai");
+        return col().w_full().gap(4.0).child(first).child(second);
+    }
+    let add = small_button("+", "Thêm phím chuyển thứ hai", look)
+        .key("add-shortcut")
+        .border(1.0, look.control_edge)
+        .on_press(|state: &mut State| state.toggle_recording(SECOND, false));
+    let first = row().grow(1.0).child(first);
+    row().w_full().gap(4.0).child(first).child(add)
 }
 
 fn small_button(sign: &'static str, name: &'static str, look: &Look) -> El {

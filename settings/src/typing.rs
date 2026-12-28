@@ -4,7 +4,7 @@ use rune::{El, text_input};
 use serde_json::json;
 
 use crate::look::{CORNER, INSET, Look, body};
-use crate::parts::{Check, columns, group, section, segments, spread, stacked};
+use crate::parts::{Check, columns, group, section, segments, stacked, thirds};
 use crate::shortcut_field::{ShortcutField, switch_shortcuts};
 use crate::state::State;
 
@@ -44,7 +44,7 @@ fn method(state: &State, look: &Look) -> El {
     };
     let undo_help = "Trả lại các phím đã gõ. Chỉ dùng riêng một phím như Ctrl cũng được.";
     let parts = [
-        stacked("Kiểu gõ", "", method, look),
+        stacked("Kiểu gõ", "", method.w_full(), look),
         stacked(
             "Chuyển Việt – Anh",
             &switch_help,
@@ -54,11 +54,11 @@ fn method(state: &State, look: &Look) -> El {
         stacked(
             "Khôi phục từ đang gõ",
             undo_help,
-            undo.build(state, look).w_full(),
+            undo.build(state, look),
             look,
         ),
     ];
-    group([spread(parts)], look)
+    group([thirds(parts)], look)
 }
 
 fn typing(state: &State, look: &Look) -> El {

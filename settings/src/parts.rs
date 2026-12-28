@@ -6,7 +6,6 @@ use rune_kit_core::Checkbox;
 use crate::look::{APART, CORNER, INSET, Look, NEAR, ROW, TALL_ROW, body, heading};
 use crate::state::{State, Tab};
 
-pub const FIELD: f32 = 112.0;
 pub const CONTROL: f32 = 24.0;
 pub const CONTROL_CORNER: f32 = 6.0;
 /// How far an option moves in under the one it needs.
@@ -75,17 +74,10 @@ pub fn stacked(name: &str, help: &str, control: El, look: &Look) -> El {
     col().gap(4.0).child(name_text).child(control)
 }
 
-/// Parts of their own width in one row, the first and last at its ends.
-pub fn spread(parts: [El; 3]) -> El {
-    let [first, middle, last] = parts;
-    row()
-        .w_full()
-        .padding(INSET)
-        .child(first)
-        .child(spacer())
-        .child(middle)
-        .child(spacer())
-        .child(last)
+/// Three parts of the same width in one row.
+pub fn thirds(parts: [El; 3]) -> El {
+    let parts = parts.map(|part| part.grow(1.0).flex_basis(0.0));
+    row().w_full().padding(INSET).gap(APART).children(parts)
 }
 
 pub struct Check {
@@ -206,7 +198,7 @@ pub fn segments(
             .checked(is_chosen)
             .focusable(true)
             .h(CONTROL - 4.0)
-            .min_w(FIELD / 2.0 - 2.0)
+            .grow(1.0)
             .px(NEAR)
             .center()
             .radius(CONTROL_CORNER - 2.0)
