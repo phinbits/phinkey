@@ -1,0 +1,69 @@
+//! The ready-made icons to choose from.
+
+use rune::{Color, El, TextStyle, col, row, text};
+
+use crate::icons::{Icon, Preset};
+use crate::look::{CORNER, Look, NEAR, caption};
+use crate::state::State;
+
+/// One of the ready-made pairs. The one in use has a frame.
+pub fn preset_tile(preset: &'static Preset, state: &State, look: &Look) -> El {
+    let is_used = *state.get("icon") == preset.json();
+    let icons = row()
+        .gap(NEAR)
+        .center_y()
+        .child(icon(preset.vietnamese, look))
+        .child(icon(preset.english, look));
+    let (width, edge) = if is_used {
+        (2.0, look.accent)
+    } else {
+        (1.0, look.line)
+    };
+    let frame = row()
+        .w_full()
+        .h(36.0)
+        .center()
+        .radius(CORNER)
+        .fill(look.group)
+        .border(width, edge)
+        .child(icons);
+    let ink = if is_used { look.text } else { look.quiet };
+    let name = text(preset.name).font(caption()).color(ink).a11y_hidden();
+    col()
+        .key(preset.name)
+        .role("radio")
+        .label(preset.name)
+        .checked(is_used)
+        .focusable(true)
+        .grow(1.0)
+        .flex_basis(0.0)
+        .gap(4.0)
+        .on_press(|state: &mut State| state.set("icon", preset.json()))
+        .child(frame)
+        .child(row().w_full().center().child(name))
+}
+
+fn icon(icon: Icon, look: &Look) -> El {
+    let letters = |colour: Color, size: f32| {
+        text(icon.value)
+            .font(TextStyle::new(size, 700.0).lh(16.0))
+            .color(colour)
+    };
+    let shape = row().h(18.0).min_w(20.0).px(4.0).center().radius(4.0);
+    match icon.background {
+        _ if icon.is_flag() => text(icon.value).font(TextStyle::new(18.0, 400.0).lh(20.0)),
+        "" if icon.outline => shape.border(1.5, look.text).child(letters(look.text, 12.0)),
+        "" => letters(look.text, 16.0),
+        "auto" => shape.fill(look.text).child(letters(look.group, 12.0)),
+        colour => shape
+            .fill(paint(colour).unwrap_or(look.text))
+            .child(letters(Color::WHITE, 12.0)),
+    }
+}
+
+/// "#RRGGBB", as the settings hold it.
+fn paint(colour: &str) -> Option<Color> {
+    u32::from_str_radix(colour.strip_prefix('#')?, 16)
+        .ok()
+        .map(Color::srgb)
+}

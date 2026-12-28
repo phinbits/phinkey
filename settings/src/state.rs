@@ -7,7 +7,14 @@ use crate::agent::{self, Reading};
 use crate::platform::Platform;
 use crate::shortcut::{Recorder, Step};
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tab {
+    Typing,
+    System,
+}
+
 pub struct State {
+    pub tab: Tab,
     pub platform: Platform,
     pub recorder: Recorder,
     pub sample: TextEdit,
@@ -19,6 +26,7 @@ pub struct State {
 impl State {
     pub fn new() -> State {
         let mut state = State {
+            tab: Tab::Typing,
             platform: Platform::current(),
             recorder: Recorder::default(),
             sample: TextEdit::default(),
@@ -29,11 +37,24 @@ impl State {
         if rune::is_headless() {
             state.settings = json!({"method": "vni", "switch_hotkey": "ctrl+shift", "free_marking": true,
                 "spell_check": true, "restore_misspelt": true, "lock_badge": true, "start_at_login": true,
+                "modern_tone": true, "telex_w": true, "start_vietnamese": true,
                 "icon": crate::icons::presets(Platform::Mac)[0].json()});
         } else {
             state.take(agent::read());
         }
         state
+    }
+
+    pub fn show(&mut self, tab: Tab) {
+        self.stop_recording();
+        self.tab = tab;
+    }
+
+    /// The tightest row: two shortcuts, spelled out.
+    pub fn show_windows(&mut self) {
+        self.platform = Platform::Windows;
+        self.settings["switch_hotkey_2"] = json!("ctrl+shift");
+        self.settings["undo_hotkey"] = json!("ctrl+shift");
     }
 
     /// The longest page: with the Telex options, and all that needs the spelling check dimmed.

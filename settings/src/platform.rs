@@ -7,6 +7,14 @@ pub enum Platform {
 }
 
 impl Platform {
+    /// Where the icon is.
+    pub fn bar(self) -> &'static str {
+        match self {
+            Platform::Mac => "thanh menu",
+            Platform::Windows => "thanh tác vụ",
+        }
+    }
+
     pub const fn current() -> Platform {
         if cfg!(target_os = "macos") {
             Platform::Mac

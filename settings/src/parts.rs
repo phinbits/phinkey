@@ -1,17 +1,14 @@
 //! The parts the page is built from, so that the same kind of setting looks the same everywhere.
 
-use rune::{Color, El, TextStyle, col, el, row, spacer, text};
+use rune::{Color, El, col, el, row, spacer, text};
 use rune_kit_core::Checkbox;
-use serde_json::Value;
 
-use crate::icons::{Icon, Preset};
-use crate::look::{APART, CORNER, INSET, Look, NEAR, ROW, TALL_ROW, body, caption, heading};
-use crate::shortcut;
-use crate::state::State;
+use crate::look::{APART, CORNER, INSET, Look, NEAR, ROW, TALL_ROW, body, heading};
+use crate::state::{State, Tab};
 
-const FIELD: f32 = 112.0;
-const CONTROL: f32 = 24.0;
-const CONTROL_CORNER: f32 = 6.0;
+pub const FIELD: f32 = 112.0;
+pub const CONTROL: f32 = 24.0;
+pub const CONTROL_CORNER: f32 = 6.0;
 /// How far an option moves in under the one it needs.
 const INDENT: f32 = 20.0;
 
@@ -66,6 +63,29 @@ pub fn control_row(name: &str, help: &str, control: El, look: &Look) -> El {
         .child(name)
         .child(spacer())
         .child(control)
+}
+
+/// A name above its control.
+pub fn stacked(name: &str, help: &str, control: El, look: &Look) -> El {
+    let name_text = text(name.to_owned()).font(body()).color(look.quiet);
+    let name_text = row()
+        .key(format!("name-{name}"))
+        .child(name_text)
+        .help(help.to_owned());
+    col().gap(4.0).child(name_text).child(control)
+}
+
+/// Parts of their own width in one row, the first and last at its ends.
+pub fn spread(parts: [El; 3]) -> El {
+    let [first, middle, last] = parts;
+    row()
+        .w_full()
+        .padding(INSET)
+        .child(first)
+        .child(spacer())
+        .child(middle)
+        .child(spacer())
+        .child(last)
 }
 
 pub struct Check {
@@ -127,20 +147,33 @@ impl Check {
     }
 }
 
-/// Something to press, with an edge that says so.
-fn button(label: String, ink: Color, look: &Look) -> El {
-    row()
-        .role("button")
-        .label(label.clone())
-        .focusable(true)
-        .h(CONTROL)
-        .px(INSET)
-        .center()
-        .radius(CONTROL_CORNER)
-        .border(1.0, look.control_edge)
-        .hover(look.kit.c.hover)
-        .press(look.kit.c.pressed)
-        .child(text(label).font(body()).color(ink).a11y_hidden())
+/// The parts of the window. The one shown stands on a surface.
+pub fn tabs(shown: Tab, look: &Look) -> El {
+    let mut tabs = row().role("tablist").label("Các mục cài đặt").gap(4.0);
+    for (tab, name) in [(Tab::Typing, "Gõ"), (Tab::System, "Hệ thống")] {
+        let is_shown = tab == shown;
+        let (fill, line, ink) = if is_shown {
+            (look.group, look.line, look.text)
+        } else {
+            (Color::TRANSPARENT, Color::TRANSPARENT, look.quiet)
+        };
+        let button = row()
+            .key(name)
+            .role("tab")
+            .label(name)
+            .a11y_selected(is_shown)
+            .focusable(true)
+            .h(CONTROL)
+            .px(INSET)
+            .center()
+            .radius(CONTROL_CORNER)
+            .fill(fill)
+            .border(1.0, line)
+            .on_press(move |state: &mut State| state.show(tab))
+            .child(text(name).font(heading()).color(ink).a11y_hidden());
+        tabs = tabs.child(button);
+    }
+    row().w_full().center().child(tabs)
 }
 
 /// One of a few values, side by side. The one in use is filled.
@@ -174,6 +207,7 @@ pub fn segments(
             .focusable(true)
             .h(CONTROL - 4.0)
             .min_w(FIELD / 2.0 - 2.0)
+            .px(NEAR)
             .center()
             .radius(CONTROL_CORNER - 2.0)
             .fill(fill)
@@ -182,110 +216,4 @@ pub fn segments(
         segments = segments.child(segment);
     }
     segments
-}
-
-/// Click, then press the new shortcut.
-pub fn shortcut_field(
-    setting: &'static str,
-    allows_escape: bool,
-    state: &State,
-    look: &Look,
-) -> El {
-    let shortcut = state.text(setting);
-    let is_on = state.recorder.is_on(setting);
-    let (label, ink) = match shortcut {
-        _ if is_on => ("Nhấn phím…".to_owned(), look.text),
-        "" => ("Chưa đặt".to_owned(), look.quiet),
-        _ => (shortcut::label(shortcut, state.platform), look.text),
-    };
-    let record = button(label, ink, look)
-        .key(setting)
-        .min_w(FIELD)
-        .on_press(move |state: &mut State| state.toggle_recording(setting, allows_escape));
-    let record = if is_on {
-        record.border(2.0, look.accent)
-    } else {
-        record
-    };
-    let clear = row()
-        .key(format!("{setting}-clear"))
-        .role("button")
-        .label("Bỏ phím tắt")
-        .help("Bỏ phím tắt")
-        .focusable(true)
-        .size(CONTROL, CONTROL)
-        .center()
-        .radius(CONTROL_CORNER)
-        .hover(look.kit.c.hover)
-        .press(look.kit.c.pressed)
-        .on_press(move |state: &mut State| state.set(setting, Value::from("")))
-        .child(text("✕").font(caption()).color(look.quiet).a11y_hidden());
-    let can_clear = !shortcut.is_empty() && !is_on;
-    row()
-        .gap(4.0)
-        .center_y()
-        .children(can_clear.then_some(clear))
-        .child(record)
-}
-
-/// One of the ready-made pairs. The one in use has a frame.
-pub fn preset_tile(preset: &'static Preset, state: &State, look: &Look) -> El {
-    let is_used = *state.get("icon") == preset.json();
-    let icons = row()
-        .gap(NEAR)
-        .center_y()
-        .child(icon(preset.vietnamese, look))
-        .child(icon(preset.english, look));
-    let (width, edge) = if is_used {
-        (2.0, look.accent)
-    } else {
-        (1.0, look.line)
-    };
-    let frame = row()
-        .w_full()
-        .h(36.0)
-        .center()
-        .radius(CORNER)
-        .fill(look.group)
-        .border(width, edge)
-        .child(icons);
-    let ink = if is_used { look.text } else { look.quiet };
-    let name = text(preset.name).font(caption()).color(ink).a11y_hidden();
-    col()
-        .key(preset.name)
-        .role("radio")
-        .label(preset.name)
-        .checked(is_used)
-        .focusable(true)
-        .grow(1.0)
-        .flex_basis(0.0)
-        .gap(4.0)
-        .on_press(|state: &mut State| state.set("icon", preset.json()))
-        .child(frame)
-        .child(row().w_full().center().child(name))
-}
-
-fn icon(icon: Icon, look: &Look) -> El {
-    let letters = |colour: Color, size: f32| {
-        text(icon.value)
-            .font(TextStyle::new(size, 700.0).lh(16.0))
-            .color(colour)
-    };
-    let shape = row().h(18.0).min_w(20.0).px(4.0).center().radius(4.0);
-    match icon.background {
-        _ if icon.is_flag() => text(icon.value).font(TextStyle::new(18.0, 400.0).lh(20.0)),
-        "" if icon.outline => shape.border(1.5, look.text).child(letters(look.text, 12.0)),
-        "" => letters(look.text, 16.0),
-        "auto" => shape.fill(look.text).child(letters(look.group, 12.0)),
-        colour => shape
-            .fill(paint(colour).unwrap_or(look.text))
-            .child(letters(Color::WHITE, 12.0)),
-    }
-}
-
-/// "#RRGGBB", as the settings hold it.
-fn paint(colour: &str) -> Option<Color> {
-    u32::from_str_radix(colour.strip_prefix('#')?, 16)
-        .ok()
-        .map(Color::srgb)
 }

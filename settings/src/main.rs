@@ -1,4 +1,4 @@
-//! The General tab of VNKey's settings, drawn by Rune on macOS and Windows. A trial: it shows and
+//! The Gõ and Hệ thống tabs of VNKey's settings, drawn by Rune on macOS and Windows. A trial: it shows and
 //! changes the real settings of the running VNKey, which owns the file.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -8,8 +8,12 @@ mod look;
 mod page;
 mod parts;
 mod platform;
+mod preset_tile;
 mod shortcut;
+mod shortcut_field;
 mod state;
+mod system;
+mod typing;
 
 use std::time::Duration;
 
@@ -27,9 +31,10 @@ fn main() {
         // To look at the Windows version on a Mac, and the other way round.
         scenes: &[
             ("mac", |s| s.platform = Platform::Mac),
-            ("windows", |s| s.platform = Platform::Windows),
+            ("windows", State::show_windows),
             ("recording", |s| s.recorder.start("switch_hotkey", false)),
             ("telex", State::show_telex),
+            ("system", |s| s.show(state::Tab::System)),
             ("problem", |s| {
                 s.problem = "VNKey chưa chạy. Hãy mở lại VNKey.".into()
             }),
