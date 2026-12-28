@@ -34,6 +34,7 @@ enum Restart {
         try starter.run()
         // The new copy opens its own.
         SettingsProcess.close()
+        SettingsTrial.close()
         NSApp.terminate(nil)
     }
 }

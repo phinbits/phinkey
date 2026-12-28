@@ -9,6 +9,7 @@
 #include "key_router.h"
 #include "output_queue.h"
 #include "settings_file.h"
+#include "settings_port.h"
 #include "settings_window.h"
 #include "tray_icon.h"
 #include "windows_keyboard.h"
@@ -19,6 +20,8 @@ namespace vkey {
 inline constexpr UINT kShowSettingsMessage = WM_APP + 2;
 // Tries again to show a tray icon the taskbar didn't take.
 inline constexpr UINT_PTR kTrayTimer = 2;
+// Ends a recording whose window never said that it was over.
+inline constexpr UINT_PTR kRecordingTimer = 3;
 
 class App {
  public:
@@ -47,6 +50,10 @@ class App {
   void set_language(bool vietnamese);
   void set_app_rule(UINT command, const std::string &app);
   void restart_elevated();
+
+  std::string answer(const Question &question);
+  std::string change(const Question &question);
+  void record_for_window(bool recording);
 
   void settings_changed();
   void state_changed();

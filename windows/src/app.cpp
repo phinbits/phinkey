@@ -96,7 +96,8 @@ void App::create_window() {
   if (!window_) return;
   taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
   // Without this, Explorer and a second copy can't reach us while we run as administrator.
-  for (const UINT message : {taskbar_created_, kTrayMessage, kShowSettingsMessage}) {
+  for (const UINT message : {taskbar_created_, kTrayMessage, kShowSettingsMessage,
+                             static_cast<UINT>(WM_COPYDATA)}) {
     ChangeWindowMessageFilterEx(window_, message, MSGFLT_ALLOW, nullptr);
   }
   WTSRegisterSessionNotification(window_, NOTIFY_FOR_THIS_SESSION);
@@ -147,6 +148,10 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
     case kShowSettingsMessage:
       settings_.show();
       return 0;
+    case WM_COPYDATA:
+      return answer_question(reinterpret_cast<HWND>(wide),
+                             *reinterpret_cast<const COPYDATASTRUCT *>(data),
+                             [this](const Question &question) { return answer(question); });
     case kStateChanged:
       state_changed();
       return 0;
@@ -209,6 +214,7 @@ void App::on_timer(WPARAM timer) {
   KillTimer(window_, timer);
   if (timer == kSaveTimer) save();
   if (timer == kTrayTimer) refresh_tray();
+  if (timer == kRecordingTimer) router_.set_paused(false);
 }
 
 void App::settings_changed() {

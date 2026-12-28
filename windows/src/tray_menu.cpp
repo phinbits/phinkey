@@ -69,6 +69,7 @@ UINT show_tray_menu(HWND owner, POINT at, const MenuState &state) {
   add_line(menu.get());
   if (!state.app.id.empty()) add_app_rule(menu.get(), state.app);
   add(menu.get(), kMenuSettings, S_MENU_SETTINGS);
+  if (state.settings_trial) add(menu.get(), kMenuSettingsTrial, S_MENU_SETTINGS_TRIAL);
   if (!state.elevated && !blocked) add(menu.get(), kMenuElevate, S_MENU_ELEVATE);
   add_line(menu.get());
   add(menu.get(), kMenuQuit, S_MENU_QUIT);

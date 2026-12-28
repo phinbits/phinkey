@@ -50,6 +50,7 @@ final class Agent: NSObject, NSApplicationDelegate {
         save()
         // Without VKey its window can't change anything.
         SettingsProcess.close()
+        SettingsTrial.close()
     }
 
     private func handOverToRunningCopy() -> Bool {

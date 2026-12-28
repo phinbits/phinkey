@@ -80,6 +80,9 @@ final class Tray: NSObject, NSMenuDelegate {
         addTypingOptions(to: menu)
         menu.addItem(.separator())
         add(to: menu, "Cài đặt…") { [weak self] in self?.actions.openSettings(nil) }
+        if SettingsTrial.isThere {
+            add(to: menu, "Cài đặt (bản thử Rune)…") { SettingsTrial.show { Alert.show("Không mở được cửa sổ cài đặt", $0) } }
+        }
         menu.addItem(.separator())
         add(to: menu, "Thoát \(appName)") { NSApp.terminate(nil) }
     }

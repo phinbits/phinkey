@@ -73,6 +73,7 @@ void App::open_menu(POINT at) {
   state.spell_check = read_flag(core_, "spell_check");
   state.restore_misspelt = read_flag(core_, "restore_misspelt");
   state.macros = read_flag(core_, "macros_enabled");
+  state.settings_trial = !settings_trial_path().empty();
   if (front.above_us) state.blocked_by = shown_name(front);
   if (!app.empty()) state.app = read_app(core_, app);
   const UINT command = show_tray_menu(window_, at, state);
@@ -100,6 +101,11 @@ void App::choose(UINT command, const std::string &app) {
       return settings_.show(SettingsTab::Macros);
     case kMenuSettings:
       return settings_.show();
+    case kMenuSettingsTrial:
+      if (const std::wstring problem = start_settings_trial(); !problem.empty()) {
+        show_problem(nullptr, problem);
+      }
+      return;
     case kMenuElevate:
       return restart_elevated();
     case kMenuQuit:
