@@ -14,6 +14,7 @@ final class Tray: NSObject, NSMenuDelegate {
     private unowned let actions: TrayActions
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
+    private var clicks: IconClicks!
     private var icons: (vietnamese: NSImage, english: NSImage)?
 
     init(core: Core, apps: AppTracker, health: Health, actions: TrayActions) {
@@ -21,21 +22,19 @@ final class Tray: NSObject, NSMenuDelegate {
         super.init()
         item.autosaveName = "vkey"
         menu.delegate = self
+        clicks = IconClicks(item: item) { [weak self] wantsMenu in self?.clicked(wantsMenu: wantsMenu) }
+        // Only VoiceOver and the keyboard still press the button itself.
         item.button?.target = self
-        item.button?.action = #selector(clicked)
-        item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        item.button?.action = #selector(pressed)
     }
+
+    @objc private func pressed() { clicked(wantsMenu: false) }
 
     /// Left click switches the language; right click or Control-click opens the menu. While the icon
     /// has a badge, every click opens the menu, which says why.
-    @objc private func clicked() {
-        let event = NSApp.currentEvent
-        let wantsMenu = event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true
+    private func clicked(wantsMenu: Bool) {
         guard wantsMenu || badge != nil else { return setVietnamese(!core.vietnamese) }
-        // The button only opens a menu that is attached, and an attached menu takes every click.
-        item.menu = menu
-        item.button?.performClick(nil)
-        item.menu = nil
+        clicks.open(menu)
     }
 
     /// Icons are drawn when the settings change, never while typing.
