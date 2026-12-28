@@ -36,7 +36,7 @@ fn spellings_with_a_rule_of_their_own() {
 }
 
 #[test]
-fn a_horn_and_a_circumflex_never_share_ua() {
+fn a_horn_and_a_circumflex_do_not_stay_on_ua() {
     check(
         Field::vni,
         &[
