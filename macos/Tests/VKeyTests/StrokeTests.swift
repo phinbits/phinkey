@@ -35,6 +35,19 @@ private func text(_ value: String) -> Stroke { .text(Array(value.utf16)) }
     #expect(Stroke.plan(edit(0, "a\n\nb"), method: .backspace) == [text("a"), .enter, .enter, text("b")])
 }
 
+@Test func aHeldKeyIsLetGoBeforeItIsSimulated() {
+    let plan = { (backspaces: Int, value: String, method: OutputRule.Method, held: Set<Int64>) in
+        Stroke.plan(edit(backspaces, value), method: method, held: held)
+    }
+    let (a, enter, three, backspace, left): (Int64, Int64, Int64, Int64, Int64) = (0, 36, 20, 51, 123)
+    #expect(plan(1, "ả", .backspace, [a, three]) == [.release(a), .backspace, text("ả")])
+    #expect(plan(1, "ả", .guarded, [a]) == [.release(a), text("\u{202F}"), .backspace, .backspace, text("ả")])
+    #expect(plan(0, "x\ny", .backspace, [enter]) == [.release(enter), text("x"), .enter, text("y")])
+    #expect(plan(1, "ả", .backspace, [backspace]) == [.release(backspace), .backspace, text("ả")])
+    #expect(plan(1, "ả", .select, [left]) == [.release(left), .selectLeft, text("ả")])
+    #expect(plan(1, "ủ", .backspace, [three]) == [.backspace, text("ủ")], "other keys stay down")
+}
+
 @Test func readsKeys() throws {
     let layout = KeyboardLayout()
     let key = { (code: CGKeyCode, flags: CGEventFlags, typed: String) throws -> KeyPress in

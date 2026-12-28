@@ -38,6 +38,17 @@ import Testing
     #expect(ledger.released(0) == .pass)
 }
 
+@Test func aKeyIsHeldUntilItsRelease() {
+    var ledger = KeyLedger()
+    ledger.pressed(0, isRepeat: false)
+    ledger.delivered(0)
+    ledger.pressed(20, isRepeat: false)
+    ledger.swallowed(20)
+    #expect(ledger.held == [0, 20])
+    _ = ledger.released(0)
+    #expect(ledger.held == [20])
+}
+
 @Test func aNewPressForgetsTheLastOne() {
     var ledger = KeyLedger()
     ledger.delivered(0)
