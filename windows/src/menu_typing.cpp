@@ -78,14 +78,6 @@ void add_hotkeys(std::vector<MenuItem> &items, Changes &changes, const HotkeyGro
   }
 }
 
-MenuItem start_language_menu(Changes &changes) {
-  const bool vietnamese = read_flag(changes.core, "start_vietnamese");
-  const std::string path = json_path({"start_vietnamese"});
-  return submenu(S_START_LANGUAGE,
-                 {changes.choice(S_VIETNAMESE, {path, "true"}, vietnamese),
-                  changes.choice(S_ENGLISH, {path, "false"}, !vietnamese)});
-}
-
 }  // namespace
 
 MenuItem typing_menu(Changes &changes, bool telex) {
@@ -96,7 +88,7 @@ MenuItem typing_menu(Changes &changes, bool telex) {
       line(),
       changes.flag(S_AUTO_SWITCH, "auto_switch"),
       changes.flag(S_PER_APP_MEMORY, "per_app_memory"),
-      start_language_menu(changes),
+      changes.flag(S_START_VIETNAMESE, "start_vietnamese"),
   };
   if (telex) {
     items.insert(items.end(), {line(), changes.flag(S_TELEX_W, "telex_w"),

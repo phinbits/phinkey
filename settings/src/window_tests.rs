@@ -78,6 +78,17 @@ fn saved(path: &str) -> Value {
 }
 
 #[test]
+fn a_long_shortcut_moves_no_neighbour() {
+    let mut window = Window::open(Tab::Typing);
+    let before = window.0.find("undo_hotkey").map(|(x, _)| x);
+    window.0.update(|state, _| {
+        state.set("switch_hotkey", json!("ctrl+alt+shift+cmd+z"));
+    });
+    window.settle();
+    assert_eq!(window.0.find("undo_hotkey").map(|(x, _)| x), before);
+}
+
+#[test]
 fn a_macro_is_added_renamed_and_deleted() {
     let mut window = Window::open(Tab::Macros);
     window.click("button-Thêm");

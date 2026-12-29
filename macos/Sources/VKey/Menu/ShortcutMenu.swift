@@ -40,9 +40,10 @@ private func sameKeys(_ one: String, _ other: String) -> Bool {
 
 /// As the settings window shows it: see `label` in settings/src/shortcut.rs.
 func shortcutLabel(_ shortcut: String) -> String {
-    // One modifier alone is hard to read as a symbol only.
-    let spelled = ["": "Không dùng", "ctrl": "⌃ Ctrl", "alt": "⌥ Option", "shift": "⇧ Shift", "cmd": "⌘ Command"]
-    if let label = spelled[shortcut] { return label }
-    let names = ["ctrl": "⌃", "alt": "⌥", "shift": "⇧", "cmd": "⌘", "space": "Dấu cách", "esc": "Esc", "plus": "+"]
-    return shortcut.split(separator: "+").map { names[String($0)] ?? $0.uppercased() }.joined(separator: " ")
+    if shortcut.isEmpty { return "Không dùng" }
+    let names = [
+        "ctrl": "Control", "alt": "Option", "shift": "Shift", "cmd": "Command", "space": "Dấu cách", "esc": "Esc",
+        "plus": "+",
+    ]
+    return shortcut.split(separator: "+").map { names[String($0)] ?? $0.uppercased() }.joined(separator: " + ")
 }

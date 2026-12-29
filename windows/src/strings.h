@@ -42,7 +42,7 @@
 #define S_AUTO_CAPITAL W("Tự viết hoa đầu câu")
 #define S_AUTO_SWITCH W("Tự chuyển sang tiếng Việt")
 #define S_PER_APP_MEMORY W("Nhớ ngôn ngữ của từng ứng dụng")
-#define S_START_LANGUAGE W("Ngôn ngữ ban đầu")
+#define S_START_VIETNAMESE W("Mặc định tiếng Việt")
 #define S_TELEX_W W("Phím w ra ư")
 #define S_TELEX_BRACKETS W("Phím [ và ] ra ơ và ư")
 #define S_MACROS_IN_ENGLISH W("Vẫn gõ tắt khi tắt tiếng Việt")

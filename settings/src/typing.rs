@@ -6,6 +6,7 @@ use serde_json::json;
 use crate::controls::segments;
 use crate::look::{CORNER, INSET, Look, body};
 use crate::parts::{Check, columns, group, section, stacked, thirds};
+use crate::shortcut;
 use crate::shortcut_field::{ShortcutField, switch_shortcuts};
 use crate::state::State;
 
@@ -43,7 +44,10 @@ fn method(state: &State, look: &Look) -> El {
         name: "Khôi phục từ đang gõ",
         allows_escape: true,
     };
-    let undo_help = "Trả lại các phím đã gõ. Chỉ dùng riêng một phím như Ctrl cũng được.";
+    let undo_help = format!(
+        "Trả lại các phím đã gõ. Chỉ dùng riêng một phím như {} cũng được.",
+        shortcut::label("ctrl", state.platform)
+    );
     let parts = [
         stacked("Kiểu gõ", "", method.w_full(), look),
         stacked(
@@ -54,7 +58,7 @@ fn method(state: &State, look: &Look) -> El {
         ),
         stacked(
             "Khôi phục từ đang gõ",
-            undo_help,
+            &undo_help,
             undo.build(state, look),
             look,
         ),

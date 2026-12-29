@@ -6,7 +6,7 @@ func typingMenu(_ settings: MenuSettings, telex: Bool) -> MenuItem {
         .line,
         settings.toggle("Tự chuyển sang tiếng Việt", "auto_switch"),
         settings.toggle("Nhớ ngôn ngữ của từng ứng dụng", "per_app_memory"),
-        startLanguageMenu(settings),
+        settings.toggle("Mặc định tiếng Việt", "start_vietnamese"),
     ]
     if telex {
         items += [
@@ -16,14 +16,6 @@ func typingMenu(_ settings: MenuSettings, telex: Bool) -> MenuItem {
         ]
     }
     return .submenu("Khi gõ", items)
-}
-
-private func startLanguageMenu(_ settings: MenuSettings) -> MenuItem {
-    let vietnamese = settings.flag("start_vietnamese")
-    return .submenu("Ngôn ngữ ban đầu", [
-        settings.choice("Tiếng Việt", ["start_vietnamese"], true, checked: vietnamese),
-        settings.choice("Tiếng Anh", ["start_vietnamese"], false, checked: !vietnamese),
-    ])
 }
 
 func spellingMenu(_ settings: MenuSettings, telex: Bool) -> MenuItem {

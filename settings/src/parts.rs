@@ -75,7 +75,7 @@ pub fn stacked(name: &str, help: &str, control: El, look: &Look) -> El {
 
 /// Three parts of the same width in one row.
 pub fn thirds(parts: [El; 3]) -> El {
-    let parts = parts.map(|part| part.grow(1.0).flex_basis(0.0));
+    let parts = parts.map(|part| part.grow(1.0).flex_basis(0.0).min_w(0.0));
     row().w_full().padding(INSET).gap(APART).children(parts)
 }
 

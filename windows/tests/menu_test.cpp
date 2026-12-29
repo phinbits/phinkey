@@ -84,7 +84,12 @@ void the_menu_is_grouped_as_agreed() {
         L"Thiết lập cho a.exe|Hệ thống|---|Thoát|");
   CHECK(names(find(menu.items, S_MENU_TYPING)->items) ==
         L"Đặt dấu tự do|Đặt dấu kiểu hoà, thuý|Tự viết hoa đầu câu|---|Tự chuyển sang tiếng Việt|"
-        L"Nhớ ngôn ngữ của từng ứng dụng|Ngôn ngữ ban đầu|");
+        L"Nhớ ngôn ngữ của từng ứng dụng|Mặc định tiếng Việt|");
+  const MenuItem *start = find(menu.items, S_START_VIETNAMESE);
+  CHECK(start->checked && start->items.empty());
+  CHECK(choose(core, menu, *start).empty());
+  CHECK(!find(tray_menu(core, {}).items, S_START_VIETNAMESE)->checked);
+  CHECK(core.get(json_path({"start_vietnamese"})) == "false");
   CHECK(names(find(menu.items, S_MENU_SHORTCUTS)->items) ==
         L"Chuyển Việt – Anh|Ctrl + Shift|Alt + Z|Ctrl + Dấu cách|---|"
         L"Phím chuyển thứ hai|Không dùng|Ctrl + Shift|Alt + Z|Ctrl + Dấu cách|---|"

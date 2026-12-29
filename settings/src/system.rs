@@ -34,7 +34,7 @@ fn options(state: &State, look: &Look) -> El {
         "english"
     };
     let language = segments(
-        "Ngôn ngữ ban đầu",
+        "Ngôn ngữ mặc định",
         LANGUAGES,
         chosen,
         look,
@@ -43,7 +43,7 @@ fn options(state: &State, look: &Look) -> El {
         },
     );
     let help = "Dùng khi đăng nhập và trong ứng dụng bạn chưa gõ lần nào.";
-    rows.push(control_row("Ngôn ngữ ban đầu", help, language, look));
+    rows.push(control_row("Ngôn ngữ mặc định", help, language, look));
     group(rows, look)
 }
 

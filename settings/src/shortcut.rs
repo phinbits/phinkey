@@ -101,20 +101,16 @@ impl Recorder {
 
 /// How a shortcut is shown to the user.
 pub fn label(shortcut: &str, platform: Platform) -> String {
-    let parts: Vec<&str> = shortcut
-        .split('+')
-        .filter(|part| !part.is_empty())
-        .collect();
+    let parts = shortcut.split('+').filter(|part| !part.is_empty());
     let name = |part: &str| {
         let known = match (part, platform) {
-            ("ctrl", Platform::Mac) => "⌃",
-            ("alt", Platform::Mac) => "⌥",
-            ("shift", Platform::Mac) => "⇧",
-            ("cmd", Platform::Mac) => "⌘",
+            ("ctrl", Platform::Mac) => "Control",
+            ("alt", Platform::Mac) => "Option",
+            ("cmd", Platform::Mac) => "Command",
             ("ctrl", _) => "Ctrl",
             ("alt", _) => "Alt",
-            ("shift", _) => "Shift",
             ("cmd", _) => "Win",
+            ("shift", _) => "Shift",
             ("space", _) => "Dấu cách",
             ("esc", _) => "Esc",
             ("plus", _) => "+",
@@ -122,23 +118,7 @@ pub fn label(shortcut: &str, platform: Platform) -> String {
         };
         known.to_owned()
     };
-    // One modifier alone is hard to read as a symbol only.
-    let spelled = match (shortcut, platform) {
-        ("ctrl", Platform::Mac) => "⌃ Ctrl",
-        ("alt", Platform::Mac) => "⌥ Option",
-        ("shift", Platform::Mac) => "⇧ Shift",
-        ("cmd", Platform::Mac) => "⌘ Command",
-        _ => "",
-    };
-    if !spelled.is_empty() {
-        return spelled.to_owned();
-    }
-    let gap = if platform == Platform::Mac {
-        " "
-    } else {
-        " + "
-    };
-    parts.into_iter().map(name).collect::<Vec<_>>().join(gap)
+    parts.map(name).collect::<Vec<_>>().join(" + ")
 }
 
 #[cfg(test)]
@@ -223,9 +203,14 @@ mod tests {
 
     #[test]
     fn labels_follow_the_system() {
-        assert_eq!(label("ctrl+shift", Platform::Mac), "⌃ ⇧");
+        assert_eq!(label("ctrl+shift", Platform::Mac), "Control + Shift");
+        assert_eq!(label("alt+z", Platform::Mac), "Option + Z");
+        assert_eq!(
+            label("shift+cmd+z", Platform::Mac),
+            "Shift + Command + Z"
+        );
         assert_eq!(label("ctrl+shift", Platform::Windows), "Ctrl + Shift");
-        assert_eq!(label("ctrl", Platform::Mac), "⌃ Ctrl");
+        assert_eq!(label("ctrl", Platform::Mac), "Control");
         assert_eq!(label("cmd+plus", Platform::Windows), "Win + +");
     }
 }

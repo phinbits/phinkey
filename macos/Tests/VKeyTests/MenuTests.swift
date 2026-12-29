@@ -69,12 +69,12 @@ private let someApp = (id: "a.b", name: "Some App")
     ])
     #expect(titles(find(menu, "Khi gõ")?.items ?? []) == [
         "Đặt dấu tự do", "Đặt dấu kiểu hoà, thuý", "Tự viết hoa đầu câu", "---", "Tự chuyển sang tiếng Việt",
-        "Nhớ ngôn ngữ của từng ứng dụng", "Ngôn ngữ ban đầu",
+        "Nhớ ngôn ngữ của từng ứng dụng", "Mặc định tiếng Việt",
     ])
     #expect(titles(find(menu, "Phím tắt")?.items ?? []) == [
-        "Chuyển Việt – Anh", "⌃ ⇧", "⌥ Z", "---",
-        "Phím chuyển thứ hai", "Không dùng", "⌃ ⇧", "⌥ Z", "---",
-        "Khôi phục từ đang gõ", "Không dùng", "Esc", "⌃ Ctrl",
+        "Chuyển Việt – Anh", "Control + Shift", "Option + Z", "---",
+        "Phím chuyển thứ hai", "Không dùng", "Control + Shift", "Option + Z", "---",
+        "Khôi phục từ đang gõ", "Không dùng", "Esc", "Control",
     ])
     #expect(titles(find(menu, "Biểu tượng")?.items ?? []) == ["Khối", "Chữ", "Viền", "Màu", "Cờ"])
     #expect(find(menu, "Khối")?.checked == true)
@@ -102,6 +102,19 @@ private let someApp = (id: "a.b", name: "Some App")
     #expect(find(menu, "Mở nhật ký")?.enabled == true)
     // Its Telex options stay when another app is in front.
     #expect(find(temp.menu(), "Phím w ra ư") != nil)
+}
+
+@Test func theDefaultLanguageIsOneSwitch() throws {
+    let temp = TempCore()
+    let item = try #require(find(temp.menu(), "Mặc định tiếng Việt"))
+    #expect(item.checked && item.items.isEmpty)
+    guard case .change(let path, let value) = item.command else {
+        Issue.record("writes no setting")
+        return
+    }
+    try temp.core.set(path, value)
+    #expect(temp.core.get(["start_vietnamese"]) as? Bool == false)
+    #expect(find(temp.menu(), "Mặc định tiếng Việt")?.checked == false)
 }
 
 @Test func theMethodIsWrittenWhereItComesFrom() throws {
@@ -143,21 +156,21 @@ private func group(_ menu: [MenuItem], _ heading: String) throws -> [MenuItem] {
     try temp.core.set(["switch_hotkey"], "cmd+shift+z")
     try temp.core.set(["undo_hotkey"], "ctrl")
     var menu = temp.menu()
-    #expect(find(try group(menu, "Chuyển Việt – Anh"), "⌘ ⇧ Z")?.checked == true)
+    #expect(find(try group(menu, "Chuyển Việt – Anh"), "Command + Shift + Z")?.checked == true)
     // One mark in each group.
     for heading in ["Chuyển Việt – Anh", "Phím chuyển thứ hai", "Khôi phục từ đang gõ"] {
         #expect(try group(menu, heading).filter(\.checked).count == 1)
     }
     let undo = try group(menu, "Khôi phục từ đang gõ")
-    #expect(find(undo, "⌃ Ctrl")?.checked == true && find(undo, "Esc")?.enabled == true)
+    #expect(find(undo, "Control")?.checked == true && find(undo, "Esc")?.enabled == true)
 
     try temp.core.set(["undo_hotkey"], "shift+ctrl")
     menu = temp.menu()
     for heading in ["Chuyển Việt – Anh", "Phím chuyển thứ hai"] {
         let items = try group(menu, heading)
-        #expect(find(items, "⌃ ⇧")?.enabled == false)
-        #expect(find(items, "⌥ Z")?.enabled == true)
-        #expect(find(items, "⌃ Dấu cách") == nil)
+        #expect(find(items, "Control + Shift")?.enabled == false)
+        #expect(find(items, "Option + Z")?.enabled == true)
+        #expect(find(items, "Control + Dấu cách") == nil)
     }
 }
 
