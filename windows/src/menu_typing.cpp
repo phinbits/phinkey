@@ -14,7 +14,7 @@ constexpr const char *kSwitchHotkeys[] = {"ctrl+shift", "alt+z", "ctrl+space"};
 constexpr const char *kSecondHotkeys[] = {"", "ctrl+shift", "alt+z", "ctrl+space"};
 constexpr const char *kUndoHotkeys[] = {"", "esc", "ctrl"};
 
-struct HotkeyMenu {
+struct HotkeyGroup {
   const wchar_t *title;
   const char *setting;
   std::span<const char *const> offered;
@@ -58,23 +58,24 @@ bool same_keys(const std::string &one, const std::string &other) {
   return parts(one) == parts(other);
 }
 
-MenuItem hotkey_menu(Changes &changes, const HotkeyMenu &menu) {
-  const std::string current = read_text(changes.core, menu.setting);
-  std::vector<std::string> values(menu.offered.begin(), menu.offered.end());
+// A heading, which can't be chosen, and the shortcuts under it.
+void add_hotkeys(std::vector<MenuItem> &items, Changes &changes, const HotkeyGroup &group) {
+  const std::string current = read_text(changes.core, group.setting);
+  std::vector<std::string> values(group.offered.begin(), group.offered.end());
   // One recorded in the settings window.
   const auto is_current = [&](const std::string &value) { return same_keys(value, current); };
   if (std::ranges::none_of(values, is_current)) values.push_back(current);
-  std::vector<MenuItem> items;
+  if (!items.empty()) items.push_back(line());
+  items.push_back({.text = group.title, .enabled = false});
   for (const std::string &value : values) {
     items.push_back(changes.choice(hotkey_label(value),
-                                   {json_path({menu.setting}), json_quote(value)},
+                                   {json_path({group.setting}), json_quote(value)},
                                    is_current(value)));
     items.back().enabled =
-        value.empty() || std::ranges::none_of(menu.taken, [&](const std::string &taken) {
+        value.empty() || std::ranges::none_of(group.taken, [&](const std::string &taken) {
           return same_keys(value, taken);
         });
   }
-  return submenu(menu.title, std::move(items));
 }
 
 }  // namespace
@@ -84,7 +85,10 @@ MenuItem typing_menu(Changes &changes, bool telex) {
       changes.flag(S_FREE_MARKING, "free_marking"),
       changes.flag(S_MODERN_TONE, "modern_tone"),
       changes.flag(S_AUTO_CAPITAL, "auto_capital"),
+      line(),
       changes.flag(S_AUTO_SWITCH, "auto_switch"),
+      changes.flag(S_PER_APP_MEMORY, "per_app_memory"),
+      changes.flag(S_START_VIETNAMESE, "start_vietnamese"),
   };
   if (telex) {
     items.insert(items.end(), {line(), changes.flag(S_TELEX_W, "telex_w"),
@@ -117,11 +121,14 @@ MenuItem shortcut_menu(Changes &changes) {
   const std::string first = read_text(changes.core, "switch_hotkey");
   const std::string second = read_text(changes.core, "switch_hotkey_2");
   const std::string undo = read_text(changes.core, "undo_hotkey");
-  return submenu(
-      S_MENU_SHORTCUTS,
-      {hotkey_menu(changes, {S_SWITCH_HOTKEY, "switch_hotkey", kSwitchHotkeys, {undo}}),
-       hotkey_menu(changes, {S_SWITCH_HOTKEY_2, "switch_hotkey_2", kSecondHotkeys, {undo}}),
-       hotkey_menu(changes, {S_UNDO_HOTKEY, "undo_hotkey", kUndoHotkeys, {first, second}})});
+  const HotkeyGroup groups[] = {
+      {S_SWITCH_HOTKEY, "switch_hotkey", kSwitchHotkeys, {undo}},
+      {S_SWITCH_HOTKEY_2, "switch_hotkey_2", kSecondHotkeys, {undo}},
+      {S_UNDO_HOTKEY, "undo_hotkey", kUndoHotkeys, {first, second}},
+  };
+  std::vector<MenuItem> items;
+  for (const HotkeyGroup &group : groups) add_hotkeys(items, changes, group);
+  return submenu(S_MENU_SHORTCUTS, std::move(items));
 }
 
 }  // namespace vkey

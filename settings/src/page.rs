@@ -7,6 +7,7 @@ use crate::agent;
 use crate::controls::button;
 use crate::look::{APART, CORNER, INSET, Look, NEAR, body};
 use crate::parts::tabs;
+use crate::shortcut;
 use crate::state::{Message, State, Tab, Waiting};
 use crate::{apps, macros, system, typing};
 
@@ -35,7 +36,8 @@ fn notices(state: &State, look: &Look) -> Vec<El> {
     let mut notices = Vec::new();
     if state.is_first_start {
         let how = format!(
-            "Chào mừng đến với VNKey. Chọn kiểu gõ rồi gõ thử bên dưới. Nhấn Ctrl + Shift hoặc bấm biểu tượng trên {} để chuyển tiếng Việt và tiếng Anh.",
+            "Chào mừng đến với VNKey. Chọn kiểu gõ rồi gõ thử bên dưới. Nhấn {} hoặc bấm biểu tượng trên {} để chuyển tiếng Việt và tiếng Anh.",
+            shortcut::label("ctrl+shift", state.platform),
             state.platform.bar()
         );
         notices.push(notice(&how, false, None, look));

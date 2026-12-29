@@ -38,14 +38,23 @@ impl ShortcutField {
             .label(format!("{name}: {label}"))
             .focusable(true)
             .grow(1.0)
-            .h(CONTROL)
+            .min_w(0.0)
+            .min_h(CONTROL)
             .pl(NEAR)
+            .py(3.0)
             .center_y()
             .radius(CONTROL_CORNER)
             .hover(look.kit.c.hover)
             .press(look.kit.c.pressed)
             .on_press(move |state: &mut State| state.toggle_recording(setting, allows_escape))
-            .child(text(label).font(body()).color(ink).a11y_hidden());
+            // A long one goes on to a second line.
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .flex_basis(0.0)
+                    .child(text(label).font(body()).color(ink).wrap().a11y_hidden()),
+            );
         let clear = small_button("✕", "Bỏ phím tắt", look)
             .key(format!("{setting}-clear"))
             .on_press(move |state: &mut State| state.set(setting, Value::from("")));
@@ -57,7 +66,7 @@ impl ShortcutField {
         };
         row()
             .w_full()
-            .h(CONTROL)
+            .min_h(CONTROL)
             .center_y()
             .radius(CONTROL_CORNER)
             .border(width, edge)
@@ -86,6 +95,6 @@ pub fn switch_shortcuts(state: &State, look: &Look) -> El {
         .key("add-shortcut")
         .border(1.0, look.control_edge)
         .on_press(|state: &mut State| state.toggle_recording(SECOND, false));
-    let first = row().grow(1.0).child(first);
+    let first = row().grow(1.0).min_w(0.0).child(first);
     row().w_full().gap(4.0).child(first).child(add)
 }
