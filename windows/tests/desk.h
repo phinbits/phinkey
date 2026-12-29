@@ -19,6 +19,8 @@ class Desk : public vkey::Keyboard {
         queue({[this](auto events) { send(events); }, [this](uint32_t) { pause(); },
                [this] { return window.load(); }}),
         router(core, queue, *this) {
+    CHECK(core.set(vkey::json_path({"method"}), "\"vni\"").empty());
+    CHECK(core.set(vkey::json_path({"restore_misspelt"}), "false").empty());
     core.app("app.exe", browser);
   }
 

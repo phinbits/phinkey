@@ -70,7 +70,7 @@ private let someApp = (id: "a.b", name: "Some App")
     ])
     #expect(titles(find(menu, "Khi gõ")?.items ?? []) == [
         "Đặt dấu tự do", "Đặt dấu kiểu hoà, thuý", "Tự viết hoa đầu câu", "---", "Tự chuyển sang tiếng Việt",
-        "Nhớ ngôn ngữ của từng ứng dụng", "Mặc định tiếng Việt",
+        "Nhớ ngôn ngữ của từng ứng dụng", "Mặc định tiếng Việt", "---", "Phím w ra ư", "Phím [ và ] ra ơ và ư",
     ])
     #expect(titles(find(menu, "Phím tắt")?.items ?? []) == [
         "Chuyển Việt – Anh", "Control + Shift", "Option + Z", "---",
@@ -84,6 +84,7 @@ private let someApp = (id: "a.b", name: "Some App")
 
 @Test func theMenuFollowsTheSettings() throws {
     let temp = TempCore()
+    try temp.core.set(["method"], "vni")
     var menu = temp.menu()
     #expect(find(menu, "Phím w ra ư") == nil && find(menu, "Cả từ tiếng Anh hay gặp") == nil)
     #expect(find(menu, "Nghỉ giữa các phím") == nil)

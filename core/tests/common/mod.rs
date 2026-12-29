@@ -24,8 +24,13 @@ pub struct Field {
 
 impl Field {
     pub fn vni() -> Field {
-        let (core, problem) = Controller::open(temp_path());
+        let (mut core, problem) = Controller::open(temp_path());
         assert_eq!(problem, None);
+        core.set(&["method"], json!("vni")).unwrap();
+        for setting in ["restore_misspelt", "restore_english"] {
+            core.set(&[setting], json!(false)).unwrap();
+        }
+        core.take_unsaved();
         Field {
             core,
             shown: String::new(),
