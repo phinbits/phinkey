@@ -6,7 +6,7 @@ enum IconRenderer {
     private static let boxHeight: CGFloat = 16
     private static let padding: CGFloat = 4
     /// A letter or symbol without a box. As high as the box, it would look larger than other icons.
-    private static let bareHeight: CGFloat = 13
+    private static let bareHeight: CGFloat = 14
     /// A long text or a wide picture must not push the other icons off the menu bar.
     private static let maxWidth: CGFloat = 72
 
