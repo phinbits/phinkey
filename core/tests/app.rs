@@ -237,6 +237,18 @@ fn settings_survive_a_restart() {
 }
 
 #[test]
+fn a_new_install_types_telex_and_keeps_english_words() {
+    let (core, _) = Controller::open(temp_path());
+    assert!(core.settings().start_at_login);
+    let mut field = Field {
+        core,
+        shown: String::new(),
+    };
+    let typed = "tieengs vieetj test windows password ";
+    assert_eq!(field.type_keys(typed), "tiếng việt test windows password ");
+}
+
+#[test]
 fn a_broken_file_is_kept_aside() {
     let path = temp_path();
     fs::create_dir_all(path.parent().unwrap()).unwrap();

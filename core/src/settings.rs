@@ -58,12 +58,12 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            method: Method::Vni,
+            method: Method::Telex,
             modern_tone: true,
             free_marking: true,
             spell_check: true,
-            restore_misspelt: false,
-            restore_english: false,
+            restore_misspelt: true,
+            restore_english: true,
             undo_hotkey: String::new(),
             foreign_initials: false,
             telex_w: true,
@@ -79,7 +79,7 @@ impl Default for Settings {
             switch_hotkey: "ctrl+shift".into(),
             switch_hotkey_2: String::new(),
             switch_sound: false,
-            start_at_login: false,
+            start_at_login: true,
             lock_badge: true,
             debug_log: false,
             icon: Icon::default(),

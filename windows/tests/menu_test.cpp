@@ -50,6 +50,7 @@ void the_menu_follows_the_settings() {
   TempSettings settings;
   std::string problem;
   Core core(settings.path, problem);
+  CHECK(core.set(json_path({"method"}), "\"vni\"").empty());
   TrayMenu menu = tray_menu(core, {});
   CHECK(!find(menu.items, S_TELEX_W) && !find(menu.items, S_RESTORE_ENGLISH));
   CHECK(!find(menu.items, S_MENU_SETTINGS) && !find(menu.items, S_DELAY));
@@ -84,7 +85,8 @@ void the_menu_is_grouped_as_agreed() {
         L"Thiết lập cho a.exe|Hệ thống|---|Thoát|");
   CHECK(names(find(menu.items, S_MENU_TYPING)->items) ==
         L"Đặt dấu tự do|Đặt dấu kiểu hoà, thuý|Tự viết hoa đầu câu|---|Tự chuyển sang tiếng Việt|"
-        L"Nhớ ngôn ngữ của từng ứng dụng|Mặc định tiếng Việt|");
+        L"Nhớ ngôn ngữ của từng ứng dụng|Mặc định tiếng Việt|---|"
+        L"Phím w ra ư|Phím [ và ] ra ơ và ư|");
   const MenuItem *start = find(menu.items, S_START_VIETNAMESE);
   CHECK(start->checked && start->items.empty());
   CHECK(choose(core, menu, *start).empty());

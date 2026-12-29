@@ -35,6 +35,7 @@ final class Agent: NSObject, NSApplicationDelegate {
         if isFirstRun {
             SettingsProcess.show(welcome: true)
             startFile()
+            LoginItem.apply(enabled: startsAtLogin == true)
         } else if !health.isTrusted || Restart.happened {
             SettingsProcess.show()
         }
