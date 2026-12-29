@@ -2,6 +2,7 @@ import AppKit
 
 protocol TrayActions: AnyObject {
     func languageSwitched()
+    func settingsChanged()
     func changeRule(_ path: [String], _ value: Any)
 }
 
@@ -10,14 +11,15 @@ final class Tray: NSObject, NSMenuDelegate {
     private let core: Core
     private let apps: AppTracker
     private let health: Health
-    private unowned let actions: TrayActions
+    private let runner: MenuRunner
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private var clicks: IconClicks!
     private var icons: (vietnamese: NSImage, english: NSImage)?
 
     init(core: Core, apps: AppTracker, health: Health, actions: TrayActions) {
-        (self.core, self.apps, self.health, self.actions) = (core, apps, health, actions)
+        (self.core, self.apps, self.health) = (core, apps, health)
+        runner = MenuRunner(core: core, apps: apps, actions: actions)
         super.init()
         item.autosaveName = "vkey"
         menu.delegate = self
@@ -32,7 +34,7 @@ final class Tray: NSObject, NSMenuDelegate {
     /// Left click switches the language; right click or Control-click opens the menu. While the icon
     /// has a badge, every click opens the menu, which says why.
     private func clicked(wantsMenu: Bool) {
-        guard wantsMenu || badge != nil else { return setVietnamese(!core.vietnamese) }
+        guard wantsMenu || badge != nil else { return runner.setVietnamese(!core.vietnamese) }
         clicks.open(menu)
     }
 
@@ -65,47 +67,13 @@ final class Tray: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         addProblems(to: menu)
-        let vietnamese = core.vietnamese
-        add(to: menu, "Tiếng Việt", checked: vietnamese) { [weak self] in self?.setVietnamese(true) }
-        add(to: menu, "Tiếng Anh", checked: !vietnamese) { [weak self] in self?.setVietnamese(false) }
-        menu.addItem(.separator())
-        let (path, method) = currentMethod()
-        for (title, value) in [("VNI", "vni"), ("Telex", "telex")] {
-            add(to: menu, title, checked: method == value) { [weak self] in
-                self?.actions.changeRule(path, value)
-            }
-        }
-        menu.addItem(.separator())
-        addTypingOptions(to: menu)
-        menu.addItem(.separator())
-        add(to: menu, "Cài đặt…") { SettingsProcess.show() }
-        menu.addItem(.separator())
-        add(to: menu, "Thoát \(appName)") { NSApp.terminate(nil) }
+        menu.add(trayMenu(MenuSettings(core), menuState)) { [runner] in runner.run($0) }
     }
 
-    /// The typing method in use, and the setting it comes from: an app can have its own.
-    private func currentMethod() -> (path: [String], method: String?) {
-        let own = apps.current.map { ["apps", $0.id.lowercased(), "method"] }
-        if let own, let method = core.get(own) as? String { return (own, method) }
-        return (["method"], core.get(["method"]) as? String)
-    }
-
-    private func addTypingOptions(to menu: NSMenu) {
-        let isOn = { [core] name in core.get([name]) as? Bool == true }
-        let addOption = { [self] (title: String, name: String, isEnabled: Bool) in
-            let wasOn = isOn(name)
-            add(to: menu, title, checked: wasOn, action: isEnabled ? { [weak self] in self?.actions.changeRule([name], !wasOn) } : nil)
-        }
-        addOption("Kiểm tra chính tả", "spell_check", true)
-        addOption("Tự động khôi phục với từ sai", "restore_misspelt", isOn("spell_check"))
-        addOption("Bật gõ tắt", "macros_enabled", true)
-        add(to: menu, "Bảng gõ tắt…") { SettingsProcess.show(.macros) }
-    }
-
-    private func setVietnamese(_ vietnamese: Bool) {
-        guard vietnamese != core.vietnamese else { return }
-        core.vietnamese = vietnamese
-        actions.languageSwitched()
+    private var menuState: MenuState {
+        MenuState(
+            app: apps.current.map { ($0.id.lowercased(), $0.name) }, vietnamese: core.vietnamese,
+            hasLog: FileManager.default.fileExists(atPath: Log.file.path))
     }
 
     private func addProblems(to menu: NSMenu) {
@@ -122,26 +90,9 @@ final class Tray: NSObject, NSMenuDelegate {
         if menu.numberOfItems > 0 { menu.addItem(.separator()) }
     }
 
-    private func add(to menu: NSMenu, _ title: String, checked: Bool = false, action: (() -> Void)?) {
-        let item = ActionItem(title: title, run: action)
-        item.state = checked ? .on : .off
-        menu.addItem(item)
+    private func add(to menu: NSMenu, _ title: String, action: (() -> Void)?) {
+        menu.addItem(ActionItem(title: title, run: action))
     }
-}
-
-/// A menu item that runs a closure. Without one it is only text.
-private final class ActionItem: NSMenuItem {
-    private let run: (() -> Void)?
-
-    init(title: String, run: (() -> Void)?) {
-        self.run = run
-        super.init(title: title, action: run == nil ? nil : #selector(fire), keyEquivalent: "")
-        target = self
-    }
-
-    @available(*, unavailable) required init(coder _: NSCoder) { fatalError("not used") }
-
-    @objc private func fire() { run?() }
 }
 
 /// Two Vietnamese keyboards at once would both edit the same keys.

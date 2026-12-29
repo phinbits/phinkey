@@ -52,14 +52,6 @@ MenuItem icon_menu(Changes &changes) {
   return submenu(S_MENU_ICON, std::move(items));
 }
 
-MenuItem start_language_menu(Changes &changes) {
-  const bool vietnamese = read_flag(changes.core, "start_vietnamese");
-  const std::string path = json_path({"start_vietnamese"});
-  return submenu(S_START_LANGUAGE,
-                 {changes.choice(S_VIETNAMESE, {path, "true"}, vietnamese),
-                  changes.choice(S_ENGLISH, {path, "false"}, !vietnamese)});
-}
-
 MenuItem method_menu(Changes &changes, const AppRule &rule) {
   const std::string path = json_path({"apps", rule.id, "method"});
   return submenu(S_METHOD,
@@ -124,8 +116,6 @@ MenuItem system_menu(Changes &changes, const MenuState &state) {
   const bool logs = state.has_log || read_flag(changes.core, "debug_log");
   items.insert(items.end(), {line(),
                              changes.flag(S_SWITCH_SOUND, "switch_sound"),
-                             changes.flag(S_PER_APP_MEMORY, "per_app_memory"),
-                             start_language_menu(changes),
                              icon_menu(changes),
                              line(),
                              command(S_EXPORT, kMenuExport),

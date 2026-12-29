@@ -91,6 +91,14 @@ final class Core: @unchecked Sendable {
         try check(lock.withLock { Core.take(vk_set(handle, JSON.text(path), JSON.text(value))) })
     }
 
+    /// Writes every setting to a file of the user's choice.
+    func export(to path: String) throws {
+        guard let text = lock.withLock({ Core.take(vk_get(handle, "[]")) }) else {
+            throw CoreError(errorDescription: "Không đọc được cài đặt.")
+        }
+        try check(Core.take(vk_write(path, text)))
+    }
+
     func importMacros(_ content: String) -> Int {
         Int(lock.withLock { vk_import_macros(handle, content) })
     }

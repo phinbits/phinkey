@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import os
 
 /// What VKey did, to find bugs with. Never what was typed.
@@ -9,6 +9,10 @@ enum Log {
     private static let isOn = OSAllocatedUnfairLock(initialState: false)
     /// Keeps the disk away from the thread that handles keys.
     private static let queue = DispatchQueue(label: "vkey.log", qos: .utility)
+
+    static func reveal() {
+        NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
 
     static func turn(on: Bool) {
         let wasOn = isOn.withLock { state in

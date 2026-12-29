@@ -6,6 +6,8 @@
 #include "tray_model.h"
 #include "wide_text.h"
 
+#include <algorithm>
+
 using namespace vkey;
 
 namespace {
@@ -80,6 +82,16 @@ void the_menu_is_grouped_as_agreed() {
   CHECK(names(menu.items) ==
         L"Tiếng Việt|Tiếng Anh|---|VNI|Telex|---|Khi gõ|Chính tả|Gõ tắt|Phím tắt|---|"
         L"Thiết lập cho a.exe|Hệ thống|---|Thoát|");
+  CHECK(names(find(menu.items, S_MENU_TYPING)->items) ==
+        L"Đặt dấu tự do|Đặt dấu kiểu hoà, thuý|Tự viết hoa đầu câu|---|Tự chuyển sang tiếng Việt|"
+        L"Nhớ ngôn ngữ của từng ứng dụng|Ngôn ngữ ban đầu|");
+  CHECK(names(find(menu.items, S_MENU_SHORTCUTS)->items) ==
+        L"Chuyển Việt – Anh|Ctrl + Shift|Alt + Z|Ctrl + Dấu cách|---|"
+        L"Phím chuyển thứ hai|Không dùng|Ctrl + Shift|Alt + Z|Ctrl + Dấu cách|---|"
+        L"Khôi phục từ đang gõ|Không dùng|Esc|Ctrl|");
+  CHECK(names(find(menu.items, S_MENU_SYSTEM)->items) ==
+        L"Khởi động cùng máy|Chạy lại với quyền quản trị|---|Âm thanh khi chuyển ngôn ngữ|"
+        L"Biểu tượng|---|Xuất cài đặt...|Nhập cài đặt...|---|Ghi nhật ký để tìm lỗi|Mở nhật ký|");
   CHECK(find(find(menu.items, S_MENU_SYSTEM)->items, S_MENU_ELEVATE));
   menu = tray_menu(core, {.blocked_by = L"x", .has_window = true});
   CHECK(menu.items[1].command == kMenuElevate);
@@ -89,6 +101,17 @@ void the_menu_is_grouped_as_agreed() {
   CHECK(!find(menu.items, S_MENU_ELEVATE));
 }
 
+// The shortcuts under a heading, up to the next line.
+std::vector<MenuItem> group(const TrayMenu &menu, std::wstring_view heading) {
+  const std::vector<MenuItem> &items = find(menu.items, S_MENU_SHORTCUTS)->items;
+  auto at = std::ranges::find(items, heading, &MenuItem::text);
+  CHECK(at != items.end() && !at->enabled && at->command == kMenuNone);
+  std::vector<MenuItem> out;
+  if (at == items.end()) return out;
+  while (++at != items.end() && !at->text.empty()) out.push_back(*at);
+  return out;
+}
+
 void shortcuts_show_their_keys_and_avoid_each_other() {
   TempSettings settings;
   std::string problem;
@@ -96,17 +119,21 @@ void shortcuts_show_their_keys_and_avoid_each_other() {
   CHECK(core.set(json_path({"switch_hotkey"}), "\"cmd+shift+z\"").empty());
   CHECK(core.set(json_path({"undo_hotkey"}), "\"ctrl\"").empty());
   const TrayMenu menu = tray_menu(core, {});
-  const MenuItem *first = find(menu.items, S_SWITCH_HOTKEY);
-  CHECK(find(first->items, L"Win + Shift + Z")->checked);
-  const MenuItem *undo = find(menu.items, S_UNDO_HOTKEY);
-  CHECK(find(undo->items, L"Ctrl")->checked && find(undo->items, L"Esc")->enabled);
+  const std::vector<MenuItem> first = group(menu, S_SWITCH_HOTKEY);
+  CHECK(find(first, L"Win + Shift + Z")->checked);
+  // One mark in each group.
+  for (const wchar_t *title : {S_SWITCH_HOTKEY, S_SWITCH_HOTKEY_2, S_UNDO_HOTKEY}) {
+    CHECK(std::ranges::count_if(group(menu, title), &MenuItem::checked) == 1);
+  }
+  const std::vector<MenuItem> undo = group(menu, S_UNDO_HOTKEY);
+  CHECK(find(undo, L"Ctrl")->checked && find(undo, L"Esc")->enabled);
 
   CHECK(core.set(json_path({"undo_hotkey"}), "\"shift+ctrl\"").empty());
   const TrayMenu taken = tray_menu(core, {});
   for (const wchar_t *title : {S_SWITCH_HOTKEY, S_SWITCH_HOTKEY_2}) {
-    const MenuItem *menu_of = find(taken.items, title);
-    CHECK(!find(menu_of->items, L"Ctrl + Shift")->enabled);
-    CHECK(find(menu_of->items, L"Alt + Z")->enabled);
+    const std::vector<MenuItem> offered = group(taken, title);
+    CHECK(!find(offered, L"Ctrl + Shift")->enabled);
+    CHECK(find(offered, L"Alt + Z")->enabled);
   }
 }
 

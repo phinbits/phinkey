@@ -66,13 +66,6 @@ final class Agent: NSObject, NSApplicationDelegate {
         return true
     }
 
-    private func settingsChanged() {
-        Log.turn(on: core.get(["debug_log"]) as? Bool ?? false)
-        applyLoginItem()
-        saveSoon()
-        tray.reloadIcons()
-    }
-
     /// Only when the setting changes: otherwise a failure, or the user turning it off in System
     /// Settings, would come up again with every other change.
     private func applyLoginItem() {
@@ -117,6 +110,13 @@ extension Agent: TrayActions {
     func languageSwitched() {
         refresh()
         playSwitchSound()
+    }
+
+    func settingsChanged() {
+        Log.turn(on: core.get(["debug_log"]) as? Bool ?? false)
+        applyLoginItem()
+        saveSoon()
+        tray.reloadIcons()
     }
 
     func changeRule(_ path: [String], _ value: Any) {

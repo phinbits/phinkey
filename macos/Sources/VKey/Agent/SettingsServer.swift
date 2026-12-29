@@ -63,12 +63,9 @@ final class SettingsServer {
             SettingsProcess.show()
             return true
         case "import_settings":
-            let settings: [String: Any] = try part(message, "value")
-            // The core gives what is missing its default, so anything else would reset everything.
-            guard settings["macros"] is [String: Any] else { throw CoreError(errorDescription: "Tệp này không phải là cài đặt của \(appName).") }
-            try core.set([], settings)
+            try core.set([], Backup.checked(message["value"]))
         case "show_log":
-            NSWorkspace.shared.activateFileViewerSelecting([Log.file])
+            Log.reveal()
             return true
         case "draw_icon":
             return try drawIcon(try part(message, "value"))

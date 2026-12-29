@@ -61,6 +61,9 @@ final class AppTracker: @unchecked Sendable {
     /// The app the menu's per-app items are about.
     var current: AppInfo? { state.withLock { $0.frontmost } }
 
+    /// The app the core was last told about, which can be VKey itself.
+    var typingIn: AppInfo? { state.withLock { $0.known[$0.current] } }
+
     /// Panels such as Raycast take keys without becoming the active app, but their events say so.
     func follow(_ event: CGEvent) -> Bool {
         let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
