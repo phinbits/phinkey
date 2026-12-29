@@ -37,6 +37,9 @@ use platform::Platform;
 use state::State;
 
 const REFRESH: Duration = Duration::from_secs(1);
+/// The typing tab with its title bar, to centre by before the content has been measured.
+#[cfg(target_os = "macos")]
+const TYPICAL_HEIGHT: f64 = 430.0;
 /// Its number in `windows/src/vkey.rc`.
 #[cfg(windows)]
 const APP_ICON: u16 = 1;
@@ -62,6 +65,12 @@ pub fn run() {
         center_windows::start();
         app.centered()
     };
+    // VNKey chooses the screen on macOS too, and passes its visible area.
+    #[cfg(target_os = "macos")]
+    let app = match std::env::args().find_map(|argument| screen_area(&argument)) {
+        Some(area) => app.logical_position(corner_on(area)),
+        None => app,
+    };
     let handle = app.handle();
     app.window_options(WindowOptions::default().resizable(false))
         .fit_content_height()
@@ -77,6 +86,23 @@ pub fn run() {
             follow(handle.clone());
         })
         .run();
+}
+
+/// `--screen=x,y,width,height`, in points from the top left of the main screen.
+#[cfg(target_os = "macos")]
+fn screen_area(argument: &str) -> Option<[f64; 4]> {
+    let parts = argument.strip_prefix("--screen=")?.split(',');
+    let numbers: Vec<f64> = parts.map(|part| part.parse().ok()).collect::<Option<_>>()?;
+    numbers.try_into().ok()
+}
+
+/// Centred as Rune centres, a quarter of the spare height above, but for [`TYPICAL_HEIGHT`]: fitting
+/// the content keeps the top edge. Rune can only centre on a screen it chose itself, and centring
+/// after the window shows would make it jump.
+#[cfg(target_os = "macos")]
+fn corner_on([x, y, width, height]: [f64; 4]) -> (f64, f64) {
+    let spare = (width - f64::from(page::WIDTH), height - TYPICAL_HEIGHT);
+    (x + spare.0 / 2.0, y + (spare.1 / 4.0).max(0.0))
 }
 
 fn spec() -> AppSpec<State> {
@@ -135,4 +161,19 @@ fn follow(handle: AppHandle<State>) {
             std::thread::sleep(REFRESH);
         }
     });
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod screen_tests {
+    use super::*;
+
+    #[test]
+    fn opens_on_the_screen_it_is_given() {
+        let above = screen_area("--screen=-410,-1296,2304,1296").unwrap();
+        assert_eq!(corner_on(above), (462.0, -1079.5));
+        // A screen lower than the window: the title bar stays on it.
+        assert_eq!(corner_on([0.0, 25.0, 800.0, 400.0]), (120.0, 25.0));
+        assert_eq!(screen_area("--screen=1,2,3"), None);
+        assert_eq!(screen_area("--welcome"), None);
+    }
 }
