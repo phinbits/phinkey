@@ -30,8 +30,9 @@ final class Agent: NSObject, NSApplicationDelegate {
         }
         health.start()
         settingsChanged()
-        if let problem = core.openProblem { Alert.show("Không đọc được tệp cài đặt", problem) }
+        // Before the alert, because a change made while it is open writes the file.
         let isFirstRun = !FileManager.default.fileExists(atPath: Agent.settingsPath)
+        if let problem = core.openProblem { Alert.show("Không đọc được tệp cài đặt", problem) }
         if isFirstRun {
             SettingsProcess.show(welcome: true)
             startFile()

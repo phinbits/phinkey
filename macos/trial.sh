@@ -34,7 +34,8 @@ macos/build.sh >/dev/null
 [[ -z $evkey$installed ]] || { kill ${=evkey} ${=installed}; sleep 1 }
 settings="$work/home/Library/Application Support/VKey"
 mkdir -p $settings
-print '{"undo_hotkey": "cmd", "auto_switch": true}' >$settings/settings.json
+print '{"method": "vni", "restore_misspelt": false, "restore_english": false, "undo_hotkey": "cmd", "auto_switch": true}' \
+  >$settings/settings.json
 CFFIXED_USER_HOME=$work/home $app >$work/vkey.log 2>&1 &
 sleep 2
 pkill -f "^$app --settings" || true
