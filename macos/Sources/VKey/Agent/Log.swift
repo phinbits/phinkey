@@ -10,6 +10,8 @@ enum Log {
     /// Keeps the disk away from the thread that handles keys.
     private static let queue = DispatchQueue(label: "vkey.log", qos: .utility)
 
+    static var exists: Bool { FileManager.default.fileExists(atPath: file.path) }
+
     static func reveal() {
         NSWorkspace.shared.activateFileViewerSelecting([file])
     }

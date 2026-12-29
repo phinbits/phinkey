@@ -80,12 +80,15 @@ fn saved(path: &str) -> Value {
 #[test]
 fn a_long_shortcut_moves_no_neighbour() {
     let mut window = Window::open(Tab::Typing);
-    let before = window.0.find("undo_hotkey").map(|(x, _)| x);
+    let place = |window: &Window, key| window.0.find(key).unwrap_or_else(|| panic!("no {key}"));
+    let (undo, field) = (place(&window, "undo_hotkey"), place(&window, "switch_hotkey"));
     window.0.update(|state, _| {
         state.set("switch_hotkey", json!("ctrl+alt+shift+cmd+z"));
     });
     window.settle();
-    assert_eq!(window.0.find("undo_hotkey").map(|(x, _)| x), before);
+    assert_eq!(place(&window, "undo_hotkey").0, undo.0);
+    // Its middle moves down when it grows for more lines.
+    assert!(place(&window, "switch_hotkey").1 > field.1);
 }
 
 #[test]

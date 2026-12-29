@@ -73,7 +73,7 @@ final class Tray: NSObject, NSMenuDelegate {
     private var menuState: MenuState {
         MenuState(
             app: apps.current.map { ($0.id.lowercased(), $0.name) }, vietnamese: core.vietnamese,
-            hasLog: FileManager.default.fileExists(atPath: Log.file.path))
+            hasLog: Log.exists)
     }
 
     private func addProblems(to menu: NSMenu) {

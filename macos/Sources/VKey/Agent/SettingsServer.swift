@@ -83,7 +83,7 @@ final class SettingsServer {
     private func status() -> [String: Any] {
         var status: [String: Any] = [
             "trusted": health.isTrusted, "problem": health.state.explanation ?? "",
-            "has_log": FileManager.default.fileExists(atPath: Log.file.path),
+            "has_log": Log.exists,
         ]
         status["tab"] = SettingsProcess.takeRequest()
         return status

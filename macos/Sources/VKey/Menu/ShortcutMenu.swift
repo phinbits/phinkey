@@ -39,7 +39,7 @@ private func sameKeys(_ one: String, _ other: String) -> Bool {
 }
 
 /// As the settings window shows it: see `label` in settings/src/shortcut.rs.
-func shortcutLabel(_ shortcut: String) -> String {
+private func shortcutLabel(_ shortcut: String) -> String {
     if shortcut.isEmpty { return "Không dùng" }
     let names = [
         "ctrl": "Control", "alt": "Option", "shift": "Shift", "cmd": "Command", "space": "Dấu cách", "esc": "Esc",

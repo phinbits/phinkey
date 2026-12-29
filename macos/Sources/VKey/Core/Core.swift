@@ -96,7 +96,8 @@ final class Core: @unchecked Sendable {
         guard let text = lock.withLock({ Core.take(vk_get(handle, "[]")) }) else {
             throw CoreError(errorDescription: "Không đọc được cài đặt.")
         }
-        try check(Core.take(vk_write(path, text)))
+        // Not `vk_write`, whose second file could replace one of the user's in this folder.
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
     }
 
     func importMacros(_ content: String) -> Int {

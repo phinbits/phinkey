@@ -9,6 +9,7 @@ private final class TempCore {
     let core: Core
 
     init() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         core = Core(settingsPath: folder.appendingPathComponent("settings.json").path)
     }
 
@@ -189,4 +190,23 @@ private func group(_ menu: [MenuItem], _ heading: String) throws -> [MenuItem] {
         #expect(throws: CoreError.self) { try Backup.read(file) }
     }
     #expect(throws: CoreError.self) { try Backup.read(temp.folder.appendingPathComponent("missing.json")) }
+
+    // Settings as such, but too large.
+    try Data(("{\"macros\":{}}" + String(repeating: " ", count: 16 << 20)).utf8).write(to: file)
+    #expect(throws: CoreError.self) { try Backup.read(file) }
+}
+
+@Test func exportingLeavesOtherFilesAlone() throws {
+    let temp = TempCore()
+    try temp.core.set(["macros", "vn"], "Việt Nam")
+    let neighbour = temp.folder.appendingPathComponent("export.json.new")
+    try Data("mine".utf8).write(to: neighbour)
+    try temp.core.export(to: temp.folder.appendingPathComponent("export.json").path)
+    #expect(try String(contentsOf: neighbour, encoding: .utf8) == "mine")
+}
+
+@Test func onlyEnabledItemsCanBeChosen() {
+    let menu = NSMenu()
+    menu.add([MenuItem(title: "on", command: .quit), MenuItem(title: "off", command: .quit, enabled: false)]) { _ in }
+    #expect(menu.items.map { $0.action != nil } == [true, false])
 }
