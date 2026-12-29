@@ -48,7 +48,8 @@ bool cuts_out(const IconStyle &style) {
   return style.background == kAutomaticColor && style.kind != "image";
 }
 
-// Returns the space left for the content. A letter or symbol is as big without a box as in one.
+// Returns the space left for the content. A letter or symbol is as big without a box as in a
+// filled one.
 RectF draw_box(Graphics &graphics, const IconRequest &request) {
   const REAL size = static_cast<REAL>(request.size);
   const REAL line = request.style.outline ? std::max(1.0f, std::round(size / 16)) : 0;
