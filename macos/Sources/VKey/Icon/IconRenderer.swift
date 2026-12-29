@@ -5,6 +5,8 @@ enum IconRenderer {
     private static let height: CGFloat = 18
     private static let boxHeight: CGFloat = 16
     private static let padding: CGFloat = 4
+    /// A letter or symbol without a box. As high as the box, it would look larger than other icons.
+    private static let bareHeight: CGFloat = 13
     /// A long text or a wide picture must not push the other icons off the menu bar.
     private static let maxWidth: CGFloat = 72
 
@@ -113,11 +115,12 @@ enum IconRenderer {
             image.size = NSSize(width: image.size.width * tall / image.size.height, height: tall)
             return image
         case "symbol":
-            let configuration = NSImage.SymbolConfiguration(pointSize: isBoxed ? 11 : 16, weight: .medium)
+            let configuration = NSImage.SymbolConfiguration(pointSize: isBoxed ? 11 : bareHeight, weight: .medium)
             guard let image = NSImage(systemSymbolName: style.value, accessibilityDescription: nil) else { break }
             return tinted(image.withSymbolConfiguration(configuration) ?? image, tint)
         default:
-            return text(style.value, tint, tall: isBoxed ? 10 : boxHeight)
+            let bare = isEmoji(style.value) ? boxHeight : bareHeight
+            return text(style.value, tint, tall: isBoxed ? 10 : bare)
         }
         // A missing file or an unknown symbol name still has to leave something to click.
         return text("?", tint, tall: 10)
