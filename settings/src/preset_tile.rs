@@ -4,16 +4,26 @@ use rune::{Color, El, TextStyle, col, row, text};
 
 use crate::icons::{Icon, Preset};
 use crate::look::{CORNER, Look, NEAR, caption, paint};
+use crate::platform::Platform;
 use crate::state::State;
+
+/// How large the letter in a box is drawn.
+const BOXED_SIZE: f32 = 12.0;
 
 /// One of the ready-made pairs. The one in use has a frame.
 pub fn preset_tile(preset: &'static Preset, state: &State, look: &Look) -> El {
     let is_used = *state.get("icon") == preset.json();
+    // Only the Mac draws a letter larger when it has no box.
+    let bare_size = if state.platform == Platform::Mac {
+        16.0
+    } else {
+        BOXED_SIZE
+    };
     let icons = row()
         .gap(NEAR)
         .center_y()
-        .child(icon(preset.vietnamese, look))
-        .child(icon(preset.english, look));
+        .child(icon(preset.vietnamese, bare_size, look))
+        .child(icon(preset.english, bare_size, look));
     let (width, edge) = if is_used {
         (2.0, look.accent)
     } else {
@@ -43,7 +53,7 @@ pub fn preset_tile(preset: &'static Preset, state: &State, look: &Look) -> El {
         .child(row().w_full().center().child(name))
 }
 
-fn icon(icon: Icon, look: &Look) -> El {
+fn icon(icon: Icon, bare_size: f32, look: &Look) -> El {
     let letters = |colour: Color, size: f32| {
         text(icon.value)
             .font(TextStyle::new(size, 700.0).lh(16.0))
@@ -52,11 +62,13 @@ fn icon(icon: Icon, look: &Look) -> El {
     let shape = row().h(18.0).min_w(20.0).px(4.0).center().radius(4.0);
     match icon.background {
         _ if icon.is_flag() => text(icon.value).font(TextStyle::new(18.0, 400.0).lh(20.0)),
-        "" if icon.outline => shape.border(1.5, look.text).child(letters(look.text, 12.0)),
-        "" => letters(look.text, 16.0),
-        "auto" => shape.fill(look.text).child(letters(look.group, 12.0)),
+        "" if icon.outline => shape
+            .border(1.5, look.text)
+            .child(letters(look.text, BOXED_SIZE)),
+        "" => letters(look.text, bare_size),
+        "auto" => shape.fill(look.text).child(letters(look.group, BOXED_SIZE)),
         colour => shape
             .fill(paint(colour).unwrap_or(look.text))
-            .child(letters(Color::WHITE, 12.0)),
+            .child(letters(Color::WHITE, BOXED_SIZE)),
     }
 }
