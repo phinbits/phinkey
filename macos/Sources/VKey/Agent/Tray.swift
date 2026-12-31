@@ -58,8 +58,10 @@ final class Tray: NSObject, NSMenuDelegate {
 
     /// Icons are drawn when the settings change, never while typing.
     func reloadIcons() {
-        let draw = { [core] mode in IconRenderer.image(IconStyle(core.get(["icon", mode]))) }
-        icons = (draw("vietnamese"), draw("english"))
+        let draw = { [core] mode, vietnamese in
+            IconRenderer.barIcon(IconStyle(core.get(["icon", mode])), vietnamese: vietnamese)
+        }
+        icons = (draw("vietnamese", true), draw("english", false))
         refresh()
     }
 

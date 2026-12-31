@@ -76,6 +76,19 @@ private func pixel(_ icon: NSImage, scale: Int, _ x: Int, _ y: Int) -> [Int] {
     #expect(icon("/Users/a/b.png", "").size.width == 18)
 }
 
+@Test func voiceOverIsToldTheLanguageAndNotTheValue() {
+    let styles = [
+        ["kind": "text", "value": "V"], ["kind": "text", "value": "V", "background": "key-red"],
+        ["kind": "symbol", "value": "star.fill"], ["kind": "image", "value": String(repeating: "A", count: 4000)],
+    ]
+    for style in styles.map({ IconStyle($0) }) {
+        for (vietnamese, language) in [(true, "Tiếng Việt"), (false, "Tiếng Anh")] {
+            let said = IconRenderer.barIcon(style, vietnamese: vietnamese).accessibilityDescription
+            #expect(said == "\(appName): \(language)", "\(style.kind)")
+        }
+    }
+}
+
 @Test func aPictureHoldsStraightColours() {
     let half = NSImage(size: NSSize(width: 2, height: 1), flipped: false) { bounds in
         NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 0.5).setFill()

@@ -48,6 +48,14 @@ enum IconRenderer {
         return image
     }
 
+    /// What the menu bar shows for a language. VoiceOver reads the language, which is what the icon
+    /// tells: the value can be a symbol's name or a whole picture as text.
+    static func barIcon(_ style: IconStyle, vietnamese: Bool) -> NSImage {
+        let icon = image(style)
+        icon.accessibilityDescription = "\(appName): \(vietnamese ? "Tiếng Việt" : "Tiếng Anh")"
+        return icon
+    }
+
     static func image(_ style: IconStyle) -> NSImage {
         if KeySign.of(style, size: boxHeight) != nil { return keyImage(style) }
         let foreground = color(style.foreground)
@@ -76,7 +84,6 @@ enum IconRenderer {
         }
         // A template image is recoloured by macOS to suit the menu bar. Any chosen colour rules that out.
         image.isTemplate = foreground == nil && fill == nil && !hasOwn
-        image.accessibilityDescription = style.value
         return image
     }
 
@@ -100,7 +107,6 @@ enum IconRenderer {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = style.value
         return image
     }
 

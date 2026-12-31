@@ -10,6 +10,9 @@ struct IconStyle: Equatable {
 
     /// A background that takes the menu bar's own colour.
     static let automatic = "auto"
+    /// Backgrounds that make the icon a keyboard key.
+    static let redKey = "key-red"
+    static let blueKey = "key-blue"
 
     enum Shape { case none, outline, filled }
 
