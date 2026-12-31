@@ -8,10 +8,12 @@ final class SettingsServer {
     private let health: Health
     private let tap: EventTap
     private let onChange: () -> Void
+    private let canUpdate: Bool
     private var port: CFMessagePort?
 
-    init(core: Core, health: Health, tap: EventTap, onChange: @escaping () -> Void) {
+    init(core: Core, health: Health, tap: EventTap, canUpdate: Bool, onChange: @escaping () -> Void) {
         (self.core, self.health, self.tap, self.onChange) = (core, health, tap, onChange)
+        self.canUpdate = canUpdate
         var context = CFMessagePortContext()
         context.info = Unmanaged.passUnretained(self).toOpaque()
         port = CFMessagePortCreateLocal(
@@ -45,7 +47,6 @@ final class SettingsServer {
         case "get":
             return core.get([]) ?? NSNull()
         case "set":
-            // An empty path replaces everything, so a missing one must not pass for it.
             try core.set(part(message, "path"), part(message, "value"))
         case "import_macros":
             let count = core.importMacros(try part(message, "value"))
@@ -63,7 +64,9 @@ final class SettingsServer {
             SettingsProcess.show()
             return true
         case "import_settings":
-            try core.set([], Backup.checked(message["value"]))
+            let skipped = try core.importSettings(Backup.checked(message["value"]))
+            onChange()
+            return ["skipped": skipped]
         case "show_log":
             Log.reveal()
             return true
@@ -83,7 +86,7 @@ final class SettingsServer {
     private func status() -> [String: Any] {
         var status: [String: Any] = [
             "trusted": health.isTrusted, "problem": health.state.explanation ?? "",
-            "has_log": Log.exists,
+            "has_log": Log.exists, "can_update": canUpdate,
         ]
         status["tab"] = SettingsProcess.takeRequest()
         return status

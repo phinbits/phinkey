@@ -31,7 +31,10 @@ bool all_accepted(Core &core, const TrayMenu &menu, const std::vector<MenuItem> 
     if (!all_accepted(core, menu, item.items)) return false;
     if (item.command < kMenuChange || !item.enabled) continue;
     const std::string before = core.get("[]");
-    if (!choose(core, menu, item).empty() || !core.set("", before).empty()) return false;
+    bool skipped = false;
+    if (!choose(core, menu, item).empty() || !core.import_settings(before, skipped).empty()) {
+      return false;
+    }
   }
   return true;
 }

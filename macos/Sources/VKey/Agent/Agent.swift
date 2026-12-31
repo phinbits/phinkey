@@ -10,6 +10,7 @@ final class Agent: NSObject, NSApplicationDelegate {
     private var startsAtLogin: Bool?
     private var pendingSave: DispatchWorkItem?
     private var saveProblem: String?
+    private var updater: Updater?
 
     static let settingsPath = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("VKey/settings.json").path
@@ -23,16 +24,28 @@ final class Agent: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { byUser ? self?.languageSwitched() : self?.refresh() }
         }
         health = Health(tap: tap, core: core, onChange: refresh)
-        tray = Tray(core: core, apps: apps, health: health, actions: self)
+        updater = Updater.ofThisApp(
+            stamp: URL(fileURLWithPath: Agent.settingsPath).deletingLastPathComponent()
+                .appendingPathComponent("update-checked"))
+        tray = Tray(core: core, apps: apps, health: health, updater: updater, actions: self)
         // Later, so that an alert can't hold up the answer the settings window is waiting for.
-        server = SettingsServer(core: core, health: health, tap: tap) { [weak self] in
+        server = SettingsServer(core: core, health: health, tap: tap, canUpdate: updater != nil) { [weak self] in
             DispatchQueue.main.async { self?.settingsChanged() }
         }
         health.start()
         settingsChanged()
+        // Started in full, so the app we replaced can go.
+        if let replaced = Restart.replacedName {
+            DispatchQueue.global(qos: .utility).async {
+                AppSwap.removeReplaced(replaced, beside: Bundle.main.bundleURL)
+            }
+        }
         // Before the alert, because a change made while it is open writes the file.
         let isFirstRun = !FileManager.default.fileExists(atPath: Agent.settingsPath)
-        if let problem = core.openProblem { Alert.show("Không đọc được tệp cài đặt", problem) }
+        if let notice = core.startNotice {
+            Log.write(notice.log)
+            Alert.show(notice.title, notice.text)
+        }
         if isFirstRun {
             SettingsProcess.show(welcome: true)
             startFile()
@@ -50,6 +63,7 @@ final class Agent: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_: Notification) {
         guard core != nil else { return }
+        updater?.quit()
         save()
         // Without VKey its window can't change anything.
         SettingsProcess.close()

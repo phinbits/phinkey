@@ -29,7 +29,10 @@ std::string App::answer(const Question &question) {
   if (command == "status") return json_answer(status());
   if (command == "import_settings") {
     if (!is_exported_settings(question.value)) return json_error(narrow(S_NOT_SETTINGS));
-    return json_done(import_settings(question.value));
+    bool skipped = false;
+    const std::string problem = import_settings(question.value, skipped);
+    if (!problem.empty()) return json_error(problem);
+    return json_answer(skipped ? "{\"skipped\":true}" : "{\"skipped\":false}");
   }
   if (command == "import_macros") {
     const uint32_t count = core_.import_macros(Json::parse(question.value).value_or(Json{}).text);
@@ -51,6 +54,7 @@ std::string App::status() {
   const std::wstring problem = front.above_us ? fill(S_MENU_BLOCKED, name) : std::wstring();
   std::string status = "{\"trusted\":true,\"problem\":" + json_quote(narrow(problem)) +
                        ",\"has_log\":" + (has_log(settings_path_) ? "true" : "false");
+  if (updates_.state() != UpdateState::Off) status += ",\"can_update\":true";
   if (const std::optional<std::string> tab = settings_.take_request()) {
     status += ",\"tab\":" + json_quote(*tab);
   }
@@ -67,8 +71,8 @@ std::string App::write_setting(const Change &change) {
   return problem;
 }
 
-std::string App::import_settings(const std::string &settings) {
-  const std::string problem = core_.set("", settings);
+std::string App::import_settings(const std::string &settings, bool &skipped) {
+  const std::string problem = core_.import_settings(settings, skipped);
   if (!problem.empty()) return problem;
   settings_changed();
   return narrow(set_autostart(read_flag(core_, "start_at_login")));

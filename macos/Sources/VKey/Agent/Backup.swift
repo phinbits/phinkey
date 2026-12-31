@@ -6,6 +6,8 @@ enum Backup {
     /// The settings window and Windows stop at the same size.
     private static let largest = 16 << 20
 
+    static let skippedMessage = "Một số thiết lập không đọc được nên được bỏ qua."
+
     /// The core gives what is missing its default, so a file of another kind would reset everything.
     static func checked(_ settings: Any?) throws -> [String: Any] {
         guard let settings = settings as? [String: Any], settings["macros"] is [String: Any] else {
@@ -44,8 +46,9 @@ enum Backup {
         do {
             let settings = try read(file)
             guard confirmsReplacing() else { return }
-            try core.set([], settings)
+            let skipped = try core.importSettings(settings)
             changed()
+            if skipped { Alert.show("Đã nhập cài đặt", skippedMessage) }
         } catch {
             Alert.show("Chưa nhập được cài đặt", error.localizedDescription)
         }

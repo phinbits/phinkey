@@ -1,5 +1,4 @@
 #include "app.h"
-
 #include "autostart.h"
 #include "dialogs.h"
 #include "edition.h"
@@ -7,8 +6,11 @@
 #include "process_info.h"
 #include "settings_model.h"
 #include "strings.h"
+#include "update_windows.h"
 
 #include <wtsapi32.h>
+
+#include <thread>
 
 namespace vkey {
 namespace {
@@ -22,6 +24,8 @@ constexpr UINT kLanguageSwitched = WM_APP + 6;
 constexpr UINT_PTR kSaveTimer = 1;
 constexpr UINT kSaveAfterMs = 3000;
 constexpr UINT kSaveRetryMs = 30000;
+constexpr int kRemoveTries = 20;
+constexpr DWORD kRemovePollMs = 100;
 
 std::wstring other_keyboard() {
   for (const std::wstring &name : running_programs()) {
@@ -39,6 +43,9 @@ App::App(const std::wstring &settings_path)
       file_(narrow(settings_path)),
       log_(log_path(settings_path)),
       icons_(core_),
+      updates_(can_update(),
+               std::filesystem::path(settings_path).parent_path() / L"update-checked", APP_VERSION),
+      swap_(make_swap()),
       queue_({[this](auto events) { send(events); }, [](uint32_t ms) { Sleep(ms); },
               front_window}),
       foreground_(core_, log_, [this] { PostMessageW(window_, kStateChanged, 0, 0); }),
@@ -56,6 +63,9 @@ App::App(const std::wstring &settings_path)
                        [this] { log_.write("hook renewed"); }}) {
   log_.enable(read_flag(core_, "debug_log"));
   log_.write("start");
+  if (core_.opened() != VK_OPENED_WHOLE) {
+    log_.write("settings file not read whole, case " + std::to_string(core_.opened()));
+  }
 }
 
 void App::send(std::span<const KeyEvent> events) {
@@ -81,6 +91,8 @@ int App::run(bool open_window) {
   // The tray is gone, so a failure here needs a window of its own.
   const std::string problem = file_.save(core_);
   if (!problem.empty()) show_problem(nullptr, fill(S_SAVE_FAILED, widen(problem)));
+  // Quitting must not end an update between its two renames.
+  end_swaps();
   return static_cast<int>(message.wParam);
 }
 
@@ -111,11 +123,12 @@ void App::start() {
   if (const std::wstring problem = foreground_.start(); !problem.empty()) {
     show_problem(nullptr, fill(S_WATCH_FAILED, problem));
   }
-  if (const std::wstring problem = hooks_.start(); !problem.empty()) {
-    show_problem(nullptr, fill(S_HOOK_FAILED, problem));
-  }
+  const std::wstring hook_problem = hooks_.start();
+  if (!hook_problem.empty()) show_problem(nullptr, fill(S_HOOK_FAILED, hook_problem));
   // Shown once typing works, because it waits for the user.
-  if (!problem_.empty()) show_problem(nullptr, fill(S_SETTINGS_BROKEN, widen(problem_)));
+  if (const std::wstring notice = start_notice(core_.opened(), problem_); !notice.empty()) {
+    show_problem(nullptr, notice);
+  }
   // The messages above let Quit be chosen.
   if (!tray_) return;
   if (!kHasWindow) resume_macro_file();
@@ -126,6 +139,16 @@ void App::start() {
   if (const std::wstring other = other_keyboard(); !other.empty()) {
     tray_->notify(fill(S_OTHER_KEYBOARD, other));
   }
+  if (hook_problem.empty()) remove_old_program();
+}
+
+// On a thread of its own: the copy that started us may not have ended yet.
+void App::remove_old_program() {
+  std::thread([program = std::filesystem::path(own_path())] {
+    for (int tries = 0; tries < kRemoveTries && !remove_replaced(program); ++tries) {
+      Sleep(kRemovePollMs);
+    }
+  }).detach();
 }
 
 LRESULT CALLBACK App::on_message(HWND window, UINT message, WPARAM wide, LPARAM data) {
@@ -174,6 +197,15 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
     case kMacroWatchEnded:
       macro_watch_ended(static_cast<DWORD>(wide));
       return 0;
+    case kUpdateChecked:
+      update_checked(data);
+      return 0;
+    case kUpdatePrepared:
+      update_prepared(data);
+      return 0;
+    case kUpdateSwapped:
+      update_swapped(data);
+      return 0;
     case kInputRefused:
       tray_->notify(S_INPUT_REFUSED);
       return 0;
@@ -199,7 +231,10 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       }
       return 0;
     case WM_ENDSESSION:
-      if (wide) save();
+      if (wide) {
+        save();
+        end_swaps();
+      }
       return 0;
     case WM_DESTROY:
       close();
@@ -236,6 +271,7 @@ void App::on_timer(WPARAM timer) {
   if (timer == kTrayTimer) refresh_tray();
   if (timer == kRecordingTimer) router_.set_paused(false);
   if (timer == kMacroTimer) load_macro_file();
+  if (timer == kRestartTimer) hand_over();
 }
 
 void App::settings_changed() {

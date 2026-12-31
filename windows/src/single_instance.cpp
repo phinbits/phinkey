@@ -8,7 +8,8 @@ SingleInstance::SingleInstance()
 bool SingleInstance::wait(DWORD wait_ms) {
   // We are refused the mutex of a copy that runs as administrator, so that copy is running.
   if (!mutex_) {
-    Sleep(wait_ms);
+    // Nothing to wait on then, so a wait without end is none.
+    Sleep(wait_ms == INFINITE ? 0 : wait_ms);
     return false;
   }
   const DWORD result = WaitForSingleObject(mutex_.get(), wait_ms);

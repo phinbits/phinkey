@@ -26,6 +26,38 @@ void add_method(std::vector<MenuItem> &items, Changes &changes, const MethodInUs
   items.push_back(changes.choice(S_MENU_TELEX, {method.path, "\"telex\""}, telex));
 }
 
+void add_update(std::vector<MenuItem> &items, const MenuState &state) {
+  const std::wstring version = widen(state.new_version);
+  switch (state.update) {
+    case UpdateState::Off:
+      return;
+    case UpdateState::Idle:
+      items.push_back(command(S_CHECK_UPDATE, kMenuCheckUpdate));
+      return;
+    case UpdateState::Checking:
+      items.push_back({.text = S_CHECKING_UPDATE, .enabled = false});
+      return;
+    case UpdateState::Latest:
+      items.push_back(command(S_UPDATE_LATEST, kMenuCheckUpdate));
+      return;
+    case UpdateState::CheckFailed:
+      items.push_back(command(S_CHECK_FAILED, kMenuCheckUpdate));
+      return;
+    case UpdateState::Available:
+      items.push_back({.text = fill(S_UPDATE_TO, version), .command = kMenuInstallUpdate});
+      return;
+    case UpdateState::Installing:
+      items.push_back({.text = fill(S_UPDATING, version), .enabled = false});
+      return;
+    case UpdateState::Ready:
+      items.push_back({.text = fill(S_UPDATE_READY, version), .enabled = false});
+      return;
+    case UpdateState::InstallFailed:
+      items.push_back(command(S_UPDATE_FAILED, kMenuInstallUpdate));
+      items.push_back(command(S_OPEN_RELEASES, kMenuReleases));
+  }
+}
+
 }  // namespace
 
 TrayMenu tray_menu(const Core &core, const MenuState &state) {
@@ -50,6 +82,7 @@ TrayMenu tray_menu(const Core &core, const MenuState &state) {
   items.push_back(system_menu(changes, state));
   items.push_back(line());
   if (state.has_window) items.push_back(command(S_MENU_SETTINGS, kMenuSettings));
+  add_update(items, state);
   items.push_back(command(S_MENU_QUIT, kMenuQuit));
   return menu;
 }

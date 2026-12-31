@@ -205,10 +205,7 @@ mod tests {
     fn labels_follow_the_system() {
         assert_eq!(label("ctrl+shift", Platform::Mac), "Control + Shift");
         assert_eq!(label("alt+z", Platform::Mac), "Option + Z");
-        assert_eq!(
-            label("shift+cmd+z", Platform::Mac),
-            "Shift + Command + Z"
-        );
+        assert_eq!(label("shift+cmd+z", Platform::Mac), "Shift + Command + Z");
         assert_eq!(label("ctrl+shift", Platform::Windows), "Ctrl + Shift");
         assert_eq!(label("ctrl", Platform::Mac), "Control");
         assert_eq!(label("cmd+plus", Platform::Windows), "Win + +");

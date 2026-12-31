@@ -12,14 +12,16 @@ final class Tray: NSObject, NSMenuDelegate {
     private let apps: AppTracker
     private let health: Health
     private let runner: MenuRunner
+    private let updater: Updater?
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
+    private var isMenuOpen = false
     private var clicks: IconClicks!
     private var icons: (vietnamese: NSImage, english: NSImage)?
 
-    init(core: Core, apps: AppTracker, health: Health, actions: TrayActions) {
-        (self.core, self.apps, self.health) = (core, apps, health)
-        runner = MenuRunner(core: core, apps: apps, actions: actions)
+    init(core: Core, apps: AppTracker, health: Health, updater: Updater?, actions: TrayActions) {
+        (self.core, self.apps, self.health, self.updater) = (core, apps, health, updater)
+        runner = MenuRunner(core: core, apps: apps, actions: actions, updater: updater)
         super.init()
         item.autosaveName = "vkey"
         menu.delegate = self
@@ -27,7 +29,23 @@ final class Tray: NSObject, NSMenuDelegate {
         // Only VoiceOver and the keyboard still press the button itself.
         item.button?.target = self
         item.button?.action = #selector(pressed)
+        updater?.showMenu = { [weak self] in self?.showMenuAgain() }
+        updater?.isBusy = { [weak self] in
+            self?.isMenuOpen == true || NSApp.modalWindow != nil || SettingsProcess.isOpen
+        }
     }
+
+    private func showMenuAgain() {
+        // Not from the main queue, which would stand still while the menu is open.
+        RunLoop.main.perform { [weak self] in
+            guard let self, !isMenuOpen, NSApp.modalWindow == nil else { return }
+            clicks.open(menu)
+        }
+    }
+
+    func menuWillOpen(_: NSMenu) { isMenuOpen = true }
+
+    func menuDidClose(_: NSMenu) { isMenuOpen = false }
 
     @objc private func pressed() { clicked(wantsMenu: false) }
 
@@ -67,13 +85,16 @@ final class Tray: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         addProblems(to: menu)
-        menu.add(trayMenu(MenuSettings(core), menuState)) { [runner] in runner.run($0) }
+        let settings = MenuSettings(core)
+        menu.add(trayMenu(settings, menuState)) { [runner] in runner.run($0) }
+        // After the menu is made, so that it says nothing about a look nobody asked for.
+        updater?.menuShown(automatic: settings.flag("check_updates"))
     }
 
     private var menuState: MenuState {
         MenuState(
             app: apps.current.map { ($0.id.lowercased(), $0.name) }, vietnamese: core.vietnamese,
-            hasLog: Log.exists)
+            hasLog: Log.exists, update: updater?.state)
     }
 
     private func addProblems(to menu: NSMenu) {

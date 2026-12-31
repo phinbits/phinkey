@@ -28,7 +28,12 @@ thread_local! {
 pub fn start() {
     // SAFETY: a hook on this thread only, by a function that lives as long as the program.
     HOOK.set(unsafe {
-        SetWindowsHookExW(WH_CALLWNDPROC, Some(on_message), null_mut(), GetCurrentThreadId())
+        SetWindowsHookExW(
+            WH_CALLWNDPROC,
+            Some(on_message),
+            null_mut(),
+            GetCurrentThreadId(),
+        )
     });
 }
 

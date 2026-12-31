@@ -10,6 +10,8 @@ enum SettingsProcess {
     private static var request: String?
     private static let program = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("PhinKeySettings")
 
+    static var isOpen: Bool { process?.isRunning == true }
+
     static func close() { process?.terminate() }
 
     /// The window asks for this each time it reads the settings. Empty stands for no tab in particular.

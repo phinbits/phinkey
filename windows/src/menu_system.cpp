@@ -109,6 +109,9 @@ MenuItem app_menu(Changes &changes, const std::string &app) {
 
 MenuItem system_menu(Changes &changes, const MenuState &state) {
   std::vector<MenuItem> items = {changes.flag(S_START_AT_LOGIN, "start_at_login")};
+  if (state.update != UpdateState::Off) {
+    items.push_back(changes.flag(S_CHECK_UPDATES, "check_updates"));
+  }
   // While typing is blocked it is at the top of the menu instead.
   if (!state.elevated && state.blocked_by.empty()) {
     items.push_back(command(S_MENU_ELEVATE, kMenuElevate));

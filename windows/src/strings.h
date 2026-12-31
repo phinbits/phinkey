@@ -34,6 +34,19 @@
 #define S_MENU_ELEVATE W("Chạy lại với quyền quản trị")
 #define S_MENU_QUIT W("Thoát")
 
+// Updates
+#define S_CHECK_UPDATE W("Kiểm tra bản mới")
+#define S_CHECK_UPDATES W("Tự kiểm tra bản mới")
+#define S_CHECKING_UPDATE W("Đang kiểm tra...")
+#define S_UPDATE_LATEST W("Đã là bản mới nhất")
+#define S_CHECK_FAILED W("Chưa kiểm tra được. Thử lại")
+#define S_UPDATE_TO W("Cập nhật lên %1")
+#define S_UPDATING W("Đang tải bản %1...")
+#define S_UPDATE_READY W("Bản %1 đã sẵn sàng, sẽ cài khi bạn ngừng gõ hoặc đóng cài đặt")
+#define S_STRANDED W("Không đưa được chương trình về chỗ cũ nên chưa cập nhật được. Bản đang dùng là tệp \"%1\" trong cùng thư mục, hãy mở tệp đó.")
+#define S_UPDATE_FAILED W("Chưa cập nhật được. Thử lại")
+#define S_OPEN_RELEASES W("Mở trang tải về")
+
 // Typing
 #define S_RESTORE_ENGLISH W("Cả từ tiếng Anh hay gặp")
 #define S_FOREIGN_INITIALS W("Cho phép dzô, krông, fá")
@@ -113,9 +126,12 @@
 #define S_NOT_SAVED W("Chưa lưu: %1.")
 #define S_AUTOSTART_FAILED W("Không đổi được thiết lập khởi động cùng máy: %1")
 #define S_NOT_SETTINGS W("Tệp này không phải là cài đặt của " APP_NAME ".")
+#define S_IMPORT_SKIPPED W("Đã nhập cài đặt. Một số thiết lập không đọc được nên được bỏ qua.")
 #define S_WINDOW_FAILED W("Không mở được cửa sổ cài đặt: %1")
 #define S_SETTINGS_BROKEN W("Không đọc được tệp cài đặt nên " APP_NAME " dùng thiết lập mặc định. Tệp cũ được giữ lại, tên có thêm .broken và một con số.\n\n%1")
 #define S_SAVE_FAILED W("Chưa lưu được cài đặt: %1")
+#define S_SETTINGS_SKIPPED W("Một số thiết lập trong tệp cài đặt không đọc được nên trở về mặc định. Một bản của tệp cũ được giữ lại, tên là %1.")
+#define S_SETTINGS_KEPT W(APP_NAME " không đọc được hết tệp cài đặt và cũng không cất được bản sao, nên để nguyên tệp cũ. Thay đổi từ bây giờ sẽ không được giữ lại.\n\n%1")
 #define S_HOOK_FAILED W(APP_NAME " không đọc được bàn phím: %1")
 #define S_WATCH_FAILED W(APP_NAME " không biết ứng dụng nào đang mở: %1")
 #define S_INPUT_REFUSED W("Windows từ chối các phím " APP_NAME " gửi. Hãy xem lại từ vừa gõ.")

@@ -19,6 +19,7 @@ KeyRouter::KeyRouter(Core &core, OutputQueue &queue, Keyboard &keyboard)
 }
 
 bool KeyRouter::on_key(const KeyEvent &key) {
+  if (!key.up) note_input();
   const bool paused = paused_;
   // Also disarms the shortcuts made of modifiers, so that none fires while being recorded.
   if (paused) core_.jump();

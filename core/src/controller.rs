@@ -6,7 +6,7 @@ use crate::settings::{self, Output, Settings};
 use crate::text::{Edit, Ending, Typing};
 use crate::word::Rules;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -48,22 +48,49 @@ pub struct Controller {
     switched: Option<Switched>,
     /// The unreadable settings file is still in place, and saving would overwrite it.
     keeps_file: bool,
+    opened: Opened,
+}
+
+/// How the settings file was found at start. Keep in step with `vkey.h`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Opened {
+    /// Read whole, not there, or partly unreadable as the user was told before.
+    Whole,
+    /// Unreadable and moved aside.
+    Broken,
+    /// Partly unreadable, and a copy was kept just now.
+    Skipped,
+    /// Unreadable in part or whole and no copy could be made: nothing is written over it.
+    Kept,
+}
+
+fn read_at_start(path: &Path) -> (Settings, Opened, Option<String>) {
+    match Settings::load(path) {
+        Ok((settings, false)) => (settings, Opened::Whole, None),
+        Ok((settings, true)) => match settings::keep_copy(path) {
+            Ok(None) => (settings, Opened::Whole, None),
+            Ok(Some(copy)) => {
+                let name = copy.file_name().unwrap_or_default().to_string_lossy();
+                (settings, Opened::Skipped, Some(name.into_owned()))
+            }
+            Err(problem) => (settings, Opened::Kept, Some(problem)),
+        },
+        Err(problem) => match settings::set_aside(path) {
+            Ok(()) => (Settings::default(), Opened::Broken, Some(problem)),
+            Err(unmoved) => {
+                let problems = format!("{problem}; {unmoved}");
+                (Settings::default(), Opened::Kept, Some(problems))
+            }
+        },
+    }
 }
 
 impl Controller {
-    /// Starts with the defaults when the file can't be read, and returns why. The unreadable file
-    /// is moved aside so that saving never overwrites it.
+    /// Starts with what can be read of the file. The second value is for the user: why it couldn't
+    /// be read, or for `Opened::Skipped` the name of the copy that was kept.
     pub fn open(path: PathBuf) -> (Controller, Option<String>) {
-        let mut keeps_file = false;
-        let (settings, problem) = match Settings::load(&path) {
-            Ok(settings) => (settings, None),
-            Err(problem) => {
-                let moved = settings::set_aside(&path).err();
-                keeps_file = moved.is_some();
-                let problems: Vec<_> = [Some(problem), moved].into_iter().flatten().collect();
-                (Settings::default(), Some(problems.join("; ")))
-            }
-        };
+        let (settings, opened, problem) = read_at_start(&path);
         let mut controller = Controller {
             vietnamese: settings.start_vietnamese,
             shared: settings.start_vietnamese,
@@ -75,11 +102,17 @@ impl Controller {
             switches: Default::default(),
             undo: Watcher::default(),
             switched: None,
-            keeps_file,
+            // Without a copy of what we couldn't read, the file must stay as it is.
+            keeps_file: opened == Opened::Kept,
+            opened,
         };
         controller.apply(settings);
         controller.dirty = false;
         (controller, problem)
+    }
+
+    pub fn opened(&self) -> Opened {
+        self.opened
     }
 
     pub fn settings(&self) -> &Settings {
@@ -286,6 +319,15 @@ impl Controller {
         let next = self.settings.with(path, value)?;
         self.apply(next);
         Ok(())
+    }
+
+    /// Replaces every setting with those of an exported file. Returns whether some were skipped,
+    /// being from a newer version.
+    pub fn import_settings(&mut self, content: &str) -> Result<bool, String> {
+        let value = serde_json::from_str(content).map_err(|e| e.to_string())?;
+        let (next, skipped) = Settings::read(&value, &self.settings)?;
+        self.apply(next);
+        Ok(skipped)
     }
 
     pub fn import_macros(&mut self, content: &str) -> usize {

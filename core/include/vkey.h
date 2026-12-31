@@ -65,6 +65,18 @@ void vk_set_vietnamese(vk_handle *handle, bool vietnamese);
 char *vk_get(const vk_handle *handle, const char *path);
 char *vk_set(vk_handle *handle, const char *path, const char *value);
 
+// How vk_open found the settings file. Its problem text is why the file couldn't be read, or for
+// VK_OPENED_SKIPPED the name of the copy that was kept of it.
+#define VK_OPENED_WHOLE 0
+#define VK_OPENED_BROKEN 1   // moved aside
+#define VK_OPENED_SKIPPED 2  // some settings couldn't be read
+#define VK_OPENED_KEPT 3     // no copy could be made, so nothing is written over it
+uint32_t vk_opened(const vk_handle *handle);
+
+// Replaces every setting with those of an exported file. A setting or value this version doesn't
+// know is left out, and *skipped says so. Returns NULL unless the file is refused.
+char *vk_import_settings(vk_handle *handle, const char *json, bool *skipped);
+
 // Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
 uint32_t vk_import_macros(vk_handle *handle, const char *content);
 
@@ -81,6 +93,19 @@ bool vk_load_macros(vk_handle *handle, const uint8_t *content, size_t len, bool 
 // write it without the lock. vk_take_unsaved returns NULL when nothing changed since the last call.
 char *vk_take_unsaved(vk_handle *handle);
 char *vk_write(const char *path, const char *content);
+
+// The list of a release, update.txt. Check its signature before reading it.
+enum { VK_UPDATE_BAD = 0, VK_UPDATE_NONE = 1, VK_UPDATE_NEWER = 2 };
+
+typedef struct {
+  uint32_t status;   // VK_UPDATE_*; the rest is set for VK_UPDATE_NEWER only
+  uint64_t size;     // of the file, in bytes
+  char version[32];
+  char sha256[65];   // of the file, lower-case hex
+} vk_update;
+
+// file is the one this program updates with, running the version it is.
+vk_update vk_read_update(const uint8_t *list, size_t len, const char *running, const char *file);
 
 #ifdef __cplusplus
 }

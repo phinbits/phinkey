@@ -54,6 +54,7 @@ void App::refresh_tray() {
 void App::open_menu(POINT at) {
   if (menu_open_) return;
   menu_open_ = true;
+  menu_at_ = at;
   const ProcessInfo front = foreground_.front();
   MenuState state;
   state.app = narrow(front.name);
@@ -62,7 +63,13 @@ void App::open_menu(POINT at) {
   state.has_window = kHasWindow;
   state.has_log = has_log(settings_path_);
   if (front.above_us) state.blocked_by = shown_name(front);
+  updates_.expire(Date::clock::now());
+  state.update = updates_.state();
+  state.new_version = updates_.offer().version;
   const TrayMenu menu = tray_menu(core_, state);
+  // After the menu is made, so that it says nothing about a look nobody asked for.
+  updates_.shown();
+  if (updates_.is_due(Date::clock::now(), read_flag(core_, "check_updates"))) look_for_update(false);
   const UINT command = show_tray_menu(window_, at, menu.items);
   // Stays set while a dialog waits, so that no second one can be opened.
   choose(command, menu, state.app);
@@ -91,6 +98,12 @@ void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
         show_problem(nullptr, problem);
       }
       return;
+    case kMenuCheckUpdate:
+      return look_for_update(true);
+    case kMenuInstallUpdate:
+      return install_offer();
+    case kMenuReleases:
+      return open_releases();
     case kMenuQuit:
       DestroyWindow(window_);
   }

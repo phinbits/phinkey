@@ -1,5 +1,8 @@
 #include "settings_model.h"
 
+#include "strings.h"
+#include "wide_text.h"
+
 #include <algorithm>
 #include <charconv>
 
@@ -87,6 +90,14 @@ std::string write_app_language(Core &core, const std::string &id, AppLanguage la
   const char *vietnamese = language == AppLanguage::Vietnamese ? "true" : "false";
   const std::string problem = core.set(json_path({"apps", id, "vietnamese"}), vietnamese);
   return problem.empty() ? core.set(json_path({"apps", id, "pinned"}), "true") : problem;
+}
+
+std::wstring start_notice(uint32_t opened, const std::string &detail) {
+  if (detail.empty()) return {};
+  const std::wstring shown = widen(detail);
+  if (opened == VK_OPENED_SKIPPED) return fill(S_SETTINGS_SKIPPED, shown);
+  if (opened == VK_OPENED_KEPT) return fill(S_SETTINGS_KEPT, shown);
+  return fill(S_SETTINGS_BROKEN, shown);
 }
 
 bool is_exported_settings(const std::string &text) {

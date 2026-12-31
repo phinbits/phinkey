@@ -37,6 +37,8 @@ class Core {
  public:
   // problem says why an unreadable settings file was put aside; it is empty when all is well.
   Core(const std::string &path, std::string &problem);
+  // How the settings file was found at start: one of the VK_OPENED_ numbers.
+  uint32_t opened() const { return vk_opened(handle_.get()); }
 
   KeyOutcome key(Typed typed, uint32_t mods, std::u16string &text);
   // A shortcut of modifiers only may switch the language or change the word.
@@ -52,6 +54,9 @@ class Core {
   std::string get(const std::string &path) const;
   // Returns what went wrong, or an empty string.
   std::string set(const std::string &path, const std::string &json);
+  // Replaces every setting with an exported file's. skipped says that some of it is from a newer
+  // version and was left out. Returns what was wrong with the file, or an empty string.
+  std::string import_settings(const std::string &json, bool &skipped);
 
   // The settings as text if they changed since the last call, else empty.
   std::string take_unsaved();

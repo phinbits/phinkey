@@ -28,6 +28,11 @@ fn options(state: &State, look: &Look) -> El {
             .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó PhinKey không gõ được, dù có hiện ổ khoá hay không.");
         rows.push(lock.build(state, look));
     }
+    if state.can_update {
+        let updates = Check::new("check_updates", "Tự kiểm tra bản mới")
+            .help("Chỉ kiểm tra khi bạn mở menu, nhiều nhất mỗi ngày một lần.");
+        rows.push(updates.build(state, look));
+    }
     let chosen = if state.is_on("start_vietnamese") {
         "vietnamese"
     } else {

@@ -4,6 +4,8 @@
 #include "json.h"
 #include "settings_file.h"
 #include "settings_model.h"
+#include "wide_text.h"
+#include "strings.h"
 #include "temp_settings.h"
 
 #include <fstream>
@@ -74,7 +76,9 @@ void settings_move_to_another_computer() {
   CHECK(first.set(json_path({"macros", "k"}), "\"v\"").empty());
   CHECK(first.set(json_path({"apps", "a.exe", "method"}), "\"telex\"").empty());
   CHECK(first.set(json_path({"apps", "a.exe", "no_capitals"}), "true").empty());
-  CHECK(is_exported_settings(first.get("")) && second.set("", first.get("")).empty());
+  bool skipped = false;
+  CHECK(is_exported_settings(first.get("")) &&
+        second.import_settings(first.get(""), skipped).empty());
   CHECK(second.get("") == first.get(""));
   CHECK(read_app(second, "a.exe").method == "telex" && read_app(second, "a.exe").no_capitals);
   CHECK(second.set(json_path({"apps", "a.exe", "method"}), "null").empty());
@@ -102,9 +106,35 @@ void the_debug_log_stays_small() {
   CHECK(std::filesystem::file_size(path.string() + ".old") <= 100);
 }
 
+void the_start_says_what_happened_to_the_settings_file() {
+  CHECK(start_notice(VK_OPENED_WHOLE, "").empty());
+  CHECK(start_notice(VK_OPENED_SKIPPED, "settings.json.broken1") ==
+        fill(S_SETTINGS_SKIPPED, L"settings.json.broken1"));
+  CHECK(start_notice(VK_OPENED_KEPT, "why") == fill(S_SETTINGS_KEPT, L"why"));
+  CHECK(start_notice(VK_OPENED_BROKEN, "why") == fill(S_SETTINGS_BROKEN, L"why"));
+  TempSettings settings;
+  std::filesystem::create_directories(std::filesystem::path(settings.path).parent_path());
+  std::ofstream(settings.path) << R"({"a_new_setting":1})";
+  std::string problem;
+  Core core(settings.path, problem);
+  CHECK(core.opened() == VK_OPENED_SKIPPED && problem.ends_with(".broken1"));
+}
+
+void settings_of_a_newer_version_are_imported_and_said_so() {
+  TempSettings settings;
+  std::string problem;
+  Core core(settings.path, problem);
+  bool skipped = true;
+  CHECK(core.import_settings(R"({"macros":{"vn":"Việt Nam"}})", skipped).empty() && !skipped);
+  CHECK(core.import_settings(R"({"macros":{},"a_new_setting":1})", skipped).empty() && skipped);
+  CHECK(!core.import_settings("[]", skipped).empty() && !skipped);
+}
+
 }  // namespace
 
 void settings_tests() {
+  settings_of_a_newer_version_are_imported_and_said_so();
+  the_start_says_what_happened_to_the_settings_file();
   settings_move_to_another_computer();
   the_debug_log_stays_small();
   json();

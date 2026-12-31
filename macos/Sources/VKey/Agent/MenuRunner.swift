@@ -5,6 +5,7 @@ struct MenuRunner {
     let core: Core
     let apps: AppTracker
     unowned let actions: TrayActions
+    var updater: Updater?
 
     func run(_ command: MenuCommand) {
         switch command {
@@ -18,6 +19,9 @@ struct MenuRunner {
         case .importSettings: RunLoop.main.perform { Backup.restore(core, then: actions.settingsChanged) }
         case .showLog: Log.reveal()
         case .quit: NSApp.terminate(nil)
+        case .checkUpdate: updater?.check(asked: true)
+        case .installUpdate: updater?.install()
+        case .openReleases: updater?.openReleases()
         }
     }
 

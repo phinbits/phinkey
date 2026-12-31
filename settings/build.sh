@@ -1,9 +1,9 @@
 #!/bin/zsh
-# Builds the settings window and puts it at a path: "mac" or "windows", then the path.
-# For macOS a program. For Windows a static library with the typing core in it, which
+# Builds the settings window and puts it at a path: "mac", "mac-universal" or "windows", then the path.
+# For macOS a program, "mac-universal" one for Apple and Intel. For Windows a static library with the typing core in it, which
 # windows/build.sh links into PhinKeyGUI.exe.
 set -euo pipefail
-system=${1:?mac or windows} to=${2:?where to put it}
+system=${1:?mac, mac-universal or windows} to=${2:?where to put it}
 to=${to:A}
 cd "${0:a:h}"
 path=(/opt/homebrew/opt/rustup/bin $path)
@@ -16,6 +16,11 @@ case $system in
     export MACOSX_DEPLOYMENT_TARGET=13.0
     cargo build --release --locked
     cp $CARGO_TARGET_DIR/release/phinkey-settings $to
+    ;;
+  mac-universal)
+    export MACOSX_DEPLOYMENT_TARGET=13.0
+    cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+    lipo -create $CARGO_TARGET_DIR/{aarch64,x86_64}-apple-darwin/release/phinkey-settings -output $to
     ;;
   windows)
     target=x86_64-pc-windows-gnu

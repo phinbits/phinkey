@@ -78,10 +78,23 @@ fn saved(path: &str) -> Value {
 }
 
 #[test]
+fn updates_are_offered_only_by_a_build_that_can_update() {
+    let mut window = Window::open(Tab::System);
+    assert!(!window.shows("check_updates"));
+    window.0.update(|state, _| state.can_update = true);
+    window.settle();
+    window.click("check_updates");
+    assert_eq!(saved("/check_updates"), json!(true));
+}
+
+#[test]
 fn a_long_shortcut_moves_no_neighbour() {
     let mut window = Window::open(Tab::Typing);
     let place = |window: &Window, key| window.0.find(key).unwrap_or_else(|| panic!("no {key}"));
-    let (undo, field) = (place(&window, "undo_hotkey"), place(&window, "switch_hotkey"));
+    let (undo, field) = (
+        place(&window, "undo_hotkey"),
+        place(&window, "switch_hotkey"),
+    );
     window.0.update(|state, _| {
         state.set("switch_hotkey", json!("ctrl+alt+shift+cmd+z"));
     });
@@ -159,6 +172,31 @@ fn an_icon_is_made_step_by_step() {
     window.click("outline");
     assert_eq!(saved("/icon/vietnamese/outline"), true);
     assert_eq!(saved("/icon/vietnamese/background"), "");
+}
+
+#[test]
+fn an_import_says_that_something_was_skipped() {
+    let folder = std::env::temp_dir().join(format!("phinkey-newer-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("settings.json");
+    fs::write(&path, json!({"macros": {}, "a_new_setting": 1}).to_string()).unwrap();
+    let mut window = Window::open(Tab::System);
+    window.click("button-Nhập…");
+    window
+        .0
+        .resolve_file_dialog(Some(path))
+        .expect("an open dialog");
+    window.settle();
+    window.click("button-Thay");
+    let mut message = String::new();
+    window.0.update(|state, _| {
+        message = state
+            .message
+            .as_ref()
+            .map_or_else(String::new, |m| m.text.clone());
+    });
+    assert!(message.contains("được bỏ qua"), "{message}");
+    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

@@ -38,6 +38,10 @@ class KeyRouter {
   void on_scroll();
   // While paused every key goes to the app untouched, so that a shortcut can be recorded.
   void set_paused(bool paused) { paused_ = paused; }
+  // Whether a key or a mouse button has gone down since forget_input. For any thread.
+  bool input_seen() const { return input_seen_; }
+  void note_input() { input_seen_ = true; }
+  void forget_input() { input_seen_ = false; }
 
  private:
   void follow_held(unsigned held);
@@ -59,6 +63,7 @@ class KeyRouter {
   uint32_t delay_ms_ = 0;
   uint16_t shortcut_key_ = 0;  // still down since it was used as a shortcut
   std::atomic<bool> paused_ = false;
+  std::atomic<bool> input_seen_ = false;
   // Kept between keys so that typing doesn't allocate.
   std::u16string text_;
   std::vector<KeyEvent> plan_;

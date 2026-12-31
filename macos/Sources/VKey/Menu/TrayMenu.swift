@@ -4,6 +4,8 @@ struct MenuState {
     var app: (id: String, name: String)?
     var vietnamese = false
     var hasLog = false
+    /// Nil in a build that can't update itself: the menu then says nothing about updates.
+    var update: UpdateState?
 }
 
 func trayMenu(_ settings: MenuSettings, _ state: MenuState) -> [MenuItem] {
@@ -14,8 +16,10 @@ func trayMenu(_ settings: MenuSettings, _ state: MenuState) -> [MenuItem] {
     items += [.line, typingMenu(settings, telex: telex), spellingMenu(settings, telex: telex)]
     items += [macroMenu(settings), shortcutMenu(settings), .line]
     if let app = state.app { items.append(appMenu(settings, id: app.id, name: app.name)) }
-    items += [systemMenu(settings, hasLog: state.hasLog), .line]
-    items += [MenuItem(title: "Cài đặt…", command: .settings), .line]
+    items += [systemMenu(settings, hasLog: state.hasLog, canUpdate: state.update != nil), .line]
+    items += [MenuItem(title: "Cài đặt…", command: .settings)]
+    items += state.update.map(updateItems) ?? []
+    items.append(.line)
     items.append(MenuItem(title: "Thoát \(appName)", command: .quit))
     return items
 }

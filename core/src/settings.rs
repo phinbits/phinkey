@@ -52,8 +52,12 @@ pub struct Settings {
     pub lock_badge: bool,
     /// The shell writes what it does, but never what is typed, to a log file.
     pub debug_log: bool,
+    /// Looks for a newer version when the menu opens, at most once a day.
+    pub check_updates: bool,
     pub icon: Icon,
 }
+
+const CHECK_UPDATES_BY_DEFAULT: bool = false;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -82,6 +86,7 @@ impl Default for Settings {
             start_at_login: true,
             lock_badge: true,
             debug_log: false,
+            check_updates: CHECK_UPDATES_BY_DEFAULT,
             icon: Icon::default(),
         }
     }
@@ -178,11 +183,10 @@ impl Settings {
         Some(value)
     }
 
-    /// Returns a copy with one value changed. `null` removes an app or a macro. An empty path
-    /// replaces everything, and what the new settings leave out gets its default.
+    /// Returns a copy with one value changed. `null` removes an app or a macro.
     pub fn with(&self, path: &[&str], new: Value) -> Result<Settings, String> {
         let Some((last, parents)) = path.split_last() else {
-            return Settings::checked(new);
+            return Err("thiếu tên của thiết lập".into());
         };
         let mut root = self.to_value();
         let mut node = &mut root;
@@ -205,7 +209,7 @@ impl Settings {
         Settings::checked(root)
     }
 
-    fn checked(value: Value) -> Result<Settings, String> {
+    pub(crate) fn checked(value: Value) -> Result<Settings, String> {
         // serde would also fill the settings from a list.
         if !value.is_object() {
             return Err("đây không phải là tệp cài đặt của bộ gõ này".into());
@@ -235,21 +239,23 @@ impl Settings {
         Ok(())
     }
 
-    fn to_value(&self) -> Value {
+    pub(crate) fn to_value(&self) -> Value {
         serde_json::to_value(self).expect("settings hold only JSON types")
     }
 
-    /// Skips what it doesn't know, so that a file from another version keeps all the rest.
-    pub fn load(path: &Path) -> Result<Settings, String> {
+    /// Skips what it can't read, so that a file from another version keeps all the rest, and says
+    /// whether it did.
+    pub fn load(path: &Path) -> Result<(Settings, bool), String> {
         let content = match fs::read_to_string(path) {
             Ok(content) => content,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Settings::default()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                return Ok((Settings::default(), false));
+            }
             Err(e) => return Err(format!("đọc {}: {e}", path.display())),
         };
-        let settings: Settings = serde_json::from_str(&content)
-            .map_err(|e| format!("{} không hợp lệ: {e}", path.display()))?;
-        settings.validate()?;
-        Ok(settings)
+        let invalid = |e: String| format!("{} không hợp lệ: {e}", path.display());
+        let value = serde_json::from_str(&content).map_err(|e| invalid(e.to_string()))?;
+        Settings::read(&value, &Settings::default()).map_err(invalid)
     }
 
     pub fn to_text(&self) -> String {
@@ -281,10 +287,30 @@ pub fn write_file(path: &Path, text: &str) -> Result<(), String> {
     fs::rename(&draft, path).map_err(context)
 }
 
+/// Copies a file we couldn't read all of, under the names unreadable ones are moved to, before it
+/// is written over. One copy of the same content is enough: returns where a new one went.
+pub fn keep_copy(path: &Path) -> Result<Option<PathBuf>, String> {
+    let context = |e: io::Error| format!("cất riêng {}: {e}", path.display());
+    let content = fs::read(path).map_err(context)?;
+    for name in aside_names(path) {
+        if !name.exists() {
+            fs::write(&name, &content).map_err(context)?;
+            return Ok(Some(name));
+        }
+        if fs::read(&name).is_ok_and(|kept| kept == content) {
+            break;
+        }
+    }
+    Ok(None)
+}
+
+fn aside_names(path: &Path) -> impl Iterator<Item = PathBuf> {
+    (1..).map(|n| PathBuf::from(format!("{}.broken{n}", path.display())))
+}
+
 /// Moves an unreadable file aside under a name of its own, so that saving never overwrites it.
 pub fn set_aside(path: &Path) -> Result<(), String> {
-    let names = (1..).map(|n| PathBuf::from(format!("{}.broken{n}", path.display())));
-    let free = names.into_iter().find(|name| !name.exists());
+    let free = aside_names(path).find(|name| !name.exists());
     let aside = free.expect("an endless range has a free name");
     fs::rename(path, &aside).map_err(|e| format!("cất riêng {}: {e}", path.display()))
 }

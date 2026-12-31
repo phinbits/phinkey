@@ -3,6 +3,7 @@
 use crate::controller::{Controller, Key, Outcome};
 use crate::macros;
 use crate::settings::{self, Output};
+use crate::update;
 use serde_json::{Value, json};
 use std::ffi::{CStr, CString, c_char};
 use std::path::{Path, PathBuf};
@@ -182,6 +183,29 @@ pub unsafe extern "C" fn vk_set(
     give_error(result)
 }
 
+/// Replaces every setting with an exported file's. `*skipped` says that some of it is from a newer
+/// version and was left out.
+///
+/// # Safety
+/// `skipped` must be writable. See `text` for the rest.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vk_import_settings(
+    handle: &mut Handle,
+    content: *const c_char,
+    skipped: *mut bool,
+) -> *mut c_char {
+    let result =
+        unsafe { text(content) }.and_then(|content| handle.controller.import_settings(content));
+    unsafe { *skipped = matches!(result, Ok(true)) };
+    give_error(result.map(drop))
+}
+
+/// How `vk_open` found the settings file: one of the `VK_OPENED_` numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn vk_opened(handle: &Handle) -> u32 {
+    handle.controller.opened() as u32
+}
+
 /// The macro table as a file to edit by hand, under `header` as comments.
 ///
 /// # Safety
@@ -189,7 +213,10 @@ pub unsafe extern "C" fn vk_set(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vk_macros_text(handle: &Handle, header: *const c_char) -> *mut c_char {
     let header = unsafe { text(header) }.unwrap_or_default();
-    give(macros::to_text(&handle.controller.settings().macros, header))
+    give(macros::to_text(
+        &handle.controller.settings().macros,
+        header,
+    ))
 }
 
 /// Replaces the macro table with what such a file holds, or adds that to it with `keep`.
@@ -242,6 +269,51 @@ pub extern "C" fn vk_take_unsaved(handle: &mut Handle) -> *mut c_char {
 pub unsafe extern "C" fn vk_write(path: *const c_char, content: *const c_char) -> *mut c_char {
     let texts = unsafe { text(path).and_then(|path| Ok((path, text(content)?))) };
     give_error(texts.and_then(|(path, content)| settings::write_file(Path::new(path), content)))
+}
+
+#[repr(C)]
+pub struct VkUpdate {
+    /// 0 not a list of ours, 1 nothing newer, 2 a newer version.
+    pub status: u32,
+    pub size: u64,
+    pub version: [u8; 32],
+    pub sha256: [u8; 65],
+}
+
+/// Reads `update.txt`, after its signature was checked.
+///
+/// # Safety
+/// `list` must point to `len` bytes. See `text` for the rest.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vk_read_update(
+    list: *const u8,
+    len: usize,
+    running: *const c_char,
+    file: *const c_char,
+) -> VkUpdate {
+    let list = unsafe { std::slice::from_raw_parts(list, len) };
+    let mut result = VkUpdate {
+        status: 0,
+        size: 0,
+        version: [0; 32],
+        sha256: [0; 65],
+    };
+    let names = unsafe { text(running).and_then(|running| Ok((running, text(file)?))) };
+    let read = names
+        .ok()
+        .map(|(running, file)| update::read(list, running, file));
+    match read {
+        Some(Ok(Some(offer))) => {
+            result.status = 2;
+            result.size = offer.size;
+            // Both fit: `update::read` limits their lengths.
+            result.version[..offer.version.len()].copy_from_slice(offer.version.as_bytes());
+            result.sha256[..offer.sha256.len()].copy_from_slice(offer.sha256.as_bytes());
+        }
+        Some(Ok(None)) => result.status = 1,
+        _ => {}
+    }
+    result
 }
 
 /// A path is a JSON array, because macro names may hold any separator.

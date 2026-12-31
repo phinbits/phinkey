@@ -60,6 +60,9 @@ std::string write_app_language(Core &core, const std::string &id, AppLanguage la
 
 // Whether a file may replace every setting. The core gives all it doesn't find its default, so a
 // file of another kind would reset everything.
+// What to tell the user at start about the settings file, or nothing. detail is what the core said.
+std::wstring start_notice(uint32_t opened, const std::string &detail);
+
 bool is_exported_settings(const std::string &text);
 
 // #RRGGBB as 0xRRGGBB.

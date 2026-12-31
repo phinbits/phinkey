@@ -5,6 +5,19 @@ using namespace vkey;
 
 namespace {
 
+void input_is_noticed_until_forgotten() {
+  Desk desk;
+  desk.up_key('A');
+  CHECK(!desk.router.input_seen());
+  desk.type("a");
+  CHECK(desk.router.input_seen());
+  desk.router.forget_input();
+  CHECK(!desk.router.input_seen());
+  // As the mouse hook does.
+  desk.router.note_input();
+  CHECK(desk.router.input_seen());
+}
+
 void the_reported_bug() {
   Desk plain;
   plain.app.suggestion = u"docs.example";
@@ -202,6 +215,7 @@ void closing_sends_what_is_left() {
 }  // namespace
 
 void key_router_tests() {
+  input_is_noticed_until_forgotten();
   the_reported_bug();
   typing_with_shift_held();
   enter_comes_after_the_macro();

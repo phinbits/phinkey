@@ -18,7 +18,6 @@ using namespace vkey;
 
 constexpr DWORD kReplaceWaitMs = 10000;
 constexpr DWORD kTakeOverPollMs = 100;
-
 // Showing a file in Explorer needs COM.
 class Com {
  public:
@@ -84,7 +83,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
 #endif
   const bool replacing = std::wstring_view(arguments) == L"--replace";
   SingleInstance instance;
-  if (!instance.wait(replacing ? kReplaceWaitMs : 0)) {
+  // --replace is for a copy that is about to quit. After an update that waits until the user has
+  // closed its windows, however long that takes: giving up would leave no keyboard once it quits.
+  if (!instance.wait(replacing ? INFINITE : 0)) {
     if (!kHasWindow || FindWindowW(kMainWindowClass, kGuiWindowTitle)) {
       show_running_copy();
       return 0;

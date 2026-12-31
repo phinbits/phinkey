@@ -14,7 +14,7 @@ source ./app.sh
 
 # Keeps the paths of this machine out of the program.
 export RUSTFLAGS="--remap-path-prefix=$HOME=/home"
-cargo build --release --manifest-path "$root/Cargo.toml" -p vkey-core --target "$target"
+cargo build --release --locked --manifest-path "$root/Cargo.toml" -p vkey-core --target "$target"
 mkdir -p "$objects"
 "$here/app_name.sh" "$objects"
 # Holds the typing core too: two Rust libraries in one program would hold two standard libraries.
@@ -42,7 +42,7 @@ build() {
     -Wl,--gc-sections -Wl,--dynamicbase -Wl,--high-entropy-va -Wl,--nxcompat \
     "${linked[@]}" "$library" \
     -lgdiplus -lole32 -lshell32 -luuid -luxtheme -lwtsapi32 \
-    -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization -ldbghelp \
+    -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization -ldbghelp -lwinhttp -lcrypt32 \
     -o "$out/$name.exe"
   echo "$out/$name.exe"
 }

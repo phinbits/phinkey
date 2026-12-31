@@ -40,14 +40,14 @@ final class Core: @unchecked Sendable {
     private let settingsPath: String
     /// The core gives each change out once, so it is kept here until it is on the disk.
     private var unsaved: String?
-    /// Why the settings file could not be read at start, if it couldn't.
-    let openProblem: String?
+    /// What to say about the settings file as it was read at start, if anything.
+    let startNotice: StartNotice?
 
     init(settingsPath: String) {
         self.settingsPath = settingsPath
         var problem: UnsafeMutablePointer<CChar>?
         handle = vk_open(settingsPath, &problem)
-        openProblem = Core.take(problem)
+        startNotice = StartNotice(opened: vk_opened(handle), detail: Core.take(problem))
     }
 
     // MARK: Typing
@@ -98,6 +98,18 @@ final class Core: @unchecked Sendable {
         }
         // Not `vk_write`, whose second file could replace one of the user's in this folder.
         try Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    /// Replaces every setting with those of an exported file. Returns whether some were left out,
+    /// being from a newer version.
+    func importSettings(_ settings: Any) throws -> Bool {
+        let (problem, skipped) = lock.withLock {
+            var skipped = false
+            let problem = Core.take(vk_import_settings(handle, JSON.text(settings), &skipped))
+            return (problem, skipped)
+        }
+        try check(problem)
+        return skipped
     }
 
     func importMacros(_ content: String) -> Int {

@@ -56,6 +56,7 @@ pub struct State {
     pub problem: String,
     pub is_trusted: bool,
     pub has_log: bool,
+    pub can_update: bool,
     pub is_first_start: bool,
     pub message: Option<Message>,
     pub waiting: Option<Waiting>,
@@ -92,6 +93,7 @@ impl State {
             problem: String::new(),
             is_trusted: true,
             has_log: false,
+            can_update: false,
             is_first_start: false,
             message: None,
             waiting: None,
@@ -154,10 +156,20 @@ impl State {
         }
         let changed = wanted.is_some()
             || read.settings != self.settings
-            || (&read.problem, read.is_trusted, read.has_log)
-                != (&self.problem, self.is_trusted, self.has_log);
+            || (
+                &read.problem,
+                read.is_trusted,
+                read.has_log,
+                read.can_update,
+            ) != (
+                &self.problem,
+                self.is_trusted,
+                self.has_log,
+                self.can_update,
+            );
         (self.settings, self.problem) = (read.settings, read.problem);
         (self.is_trusted, self.has_log) = (read.is_trusted, read.has_log);
+        self.can_update = read.can_update;
         changed
     }
 
@@ -242,6 +254,9 @@ impl State {
         let done = agent::ask("import_settings", &settings);
         self.follow(agent::read());
         match done {
+            Ok(answer) if answer["skipped"] == true => {
+                self.tell("Đã nhập cài đặt. Một số thiết lập không đọc được nên được bỏ qua.")
+            }
             Ok(_) => self.tell("Đã nhập cài đặt."),
             Err(problem) => self.fail(problem),
         }

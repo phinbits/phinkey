@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core.h"
+#include "update_model.h"
 
 #include <cstdint>
 #include <string>
@@ -20,6 +21,9 @@ enum MenuCommand : uint32_t {
   kMenuImport,
   kMenuShowLog,
   kMenuQuit,
+  kMenuCheckUpdate,
+  kMenuInstallUpdate,
+  kMenuReleases,
   kMenuLanguage = 100,  // plus an AppLanguage
   kMenuChange = 200,    // plus an index into TrayMenu::changes
 };
@@ -51,6 +55,8 @@ struct MenuState {
   bool elevated = false;
   bool has_window = false;  // this edition has the settings window
   bool has_log = false;
+  UpdateState update = UpdateState::Off;
+  std::string new_version{};  // when one is known
 };
 
 TrayMenu tray_menu(const Core &core, const MenuState &state);

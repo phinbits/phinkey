@@ -23,6 +23,8 @@ pub struct Reading {
     /// The tab the menu asked for since the last reading.
     pub wanted_tab: Option<String>,
     pub has_log: bool,
+    /// Whether this build can update itself.
+    pub can_update: bool,
 }
 
 pub fn read() -> Result<Reading, String> {
@@ -38,6 +40,7 @@ pub fn read() -> Result<Reading, String> {
         is_trusted: status["trusted"] != false,
         wanted_tab: text("tab"),
         has_log: status["has_log"] == true,
+        can_update: status["can_update"] == true,
     })
 }
 

@@ -105,6 +105,11 @@ std::string Core::set(const std::string &path, const std::string &json) {
   return take(vk_set(handle_.get(), path.c_str(), json.c_str()));
 }
 
+std::string Core::import_settings(const std::string &json, bool &skipped) {
+  std::lock_guard lock(mutex_);
+  return take(vk_import_settings(handle_.get(), json.c_str(), &skipped));
+}
+
 std::string Core::take_unsaved() {
   std::lock_guard lock(mutex_);
   return take(vk_take_unsaved(handle_.get()));

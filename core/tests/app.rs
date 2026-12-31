@@ -66,11 +66,13 @@ fn all_settings_can_be_replaced() {
     core.set(&["macros", "old"], json!("x")).unwrap();
     let mut other = core.settings().get(&[]).unwrap();
     other["macros"] = json!({"new": "y"});
-    core.set(&[], other).unwrap();
+    assert_eq!(core.import_settings(&other.to_string()), Ok(false));
     assert_eq!(core.settings().get(&["macros"]), Some(json!({"new": "y"})));
-    for bad in [json!(null), json!([]), json!({"method": "morse"})] {
-        assert!(core.set(&[], bad).is_err());
+    for bad in [json!(null), json!([])] {
+        assert!(core.import_settings(&bad.to_string()).is_err());
     }
+    // An empty path is no setting.
+    assert!(core.set(&[], json!({})).is_err());
     assert_eq!(core.settings().macros["new"], "y");
 }
 
@@ -125,7 +127,8 @@ fn a_file_from_another_version_keeps_what_is_known() {
     let text = r#"{"method": "telex", "later": 1, "apps": {"x": {"later": 1, "pinned": true}}}"#;
     write_file(&path, text).unwrap();
     let (core, problem) = Controller::open(path.clone());
-    assert_eq!(problem, None);
+    // What was kept of the file, to tell the user.
+    assert_eq!(problem.as_deref(), Some("settings.json.broken1"));
     assert!(core.settings().apps["x"].pinned);
     assert_eq!(core.settings().get(&["method"]), Some(json!("telex")));
     fs::remove_dir_all(path.parent().unwrap()).unwrap();

@@ -43,7 +43,7 @@ private func expectAllAccepted(_ temp: TempCore, _ items: [MenuItem]) throws {
         guard item.enabled, case .change(let path, let value) = item.command else { continue }
         let before = try #require(temp.core.get([]))
         try temp.core.set(path, value)
-        try temp.core.set([], before)
+        _ = try temp.core.importSettings(before)
     }
 }
 
@@ -80,6 +80,16 @@ private let someApp = (id: "a.b", name: "Some App")
     #expect(titles(find(menu, "Biểu tượng")?.items ?? []) == ["Khối", "Chữ", "Viền", "Màu", "Cờ"])
     #expect(find(menu, "Khối")?.checked == true)
     #expect(find(temp.menu(), "Thiết lập cho Some App") == nil)
+}
+
+@Test func updatesAreOfferedOnlyByABuildThatCanUpdate() {
+    let temp = TempCore()
+    let without = temp.menu()
+    #expect(find(without, "Tự kiểm tra bản mới") == nil && find(without, "Kiểm tra bản mới") == nil)
+    let menu = temp.menu(MenuState(update: .idle))
+    #expect(titles(menu).suffix(4) == ["Cài đặt…", "Kiểm tra bản mới", "---", "Thoát VKey"])
+    #expect(find(menu, "Tự kiểm tra bản mới")?.checked == false)
+    #expect(titles(find(menu, "Hệ thống")?.items ?? []).prefix(3) == ["Khởi động cùng máy", "Tự kiểm tra bản mới", "---"])
 }
 
 @Test func theMenuFollowsTheSettings() throws {
@@ -183,7 +193,7 @@ private func group(_ menu: [MenuItem], _ heading: String) throws -> [MenuItem] {
     try temp.core.export(to: file.path)
     let exported = temp.everything()
     try temp.core.set(["macros", "vn"], NSNull())
-    try temp.core.set([], Backup.read(file))
+    #expect(try temp.core.importSettings(Backup.read(file)) == false)
     #expect(temp.everything().contains("Việt Nam") && temp.everything().count == exported.count)
 
     for bad in ["", "[]", "{}", "{\"macros\":1}"] {
@@ -195,6 +205,31 @@ private func group(_ menu: [MenuItem], _ heading: String) throws -> [MenuItem] {
     // Settings as such, but too large.
     try Data(("{\"macros\":{}}" + String(repeating: " ", count: 16 << 20)).utf8).write(to: file)
     #expect(throws: CoreError.self) { try Backup.read(file) }
+}
+
+@Test func settingsOfANewerVersionAreImportedAndSaidSo() throws {
+    let temp = TempCore()
+    try temp.core.set(["modern_tone"], false)
+    #expect(try temp.core.importSettings(["macros": ["vn": "Việt Nam"]]) == false)
+    #expect(try temp.core.importSettings(["macros": ["vn": "Việt Nam"], "modern_tone": "new", "a_new_setting": 1]))
+    #expect(temp.everything().contains("Việt Nam"))
+    #expect(throws: CoreError.self) { try temp.core.importSettings([1]) }
+}
+
+@Test func theStartSaysWhatHappenedToTheSettingsFile() throws {
+    let temp = TempCore()
+    #expect(temp.core.startNotice == nil)
+    let file = temp.folder.appendingPathComponent("newer.json")
+    try Data("{\"a_new_setting\":1}".utf8).write(to: file)
+    let first = Core(settingsPath: file.path)
+    #expect(first.startNotice?.text.contains("newer.json.broken1") == true)
+    #expect(Core(settingsPath: file.path).startNotice == nil)
+    try Data("{\"another_one\":1}".utf8).write(to: file)
+    let files = FileManager.default
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: temp.folder.path)
+    let kept = Core(settingsPath: file.path)
+    try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: temp.folder.path)
+    #expect(kept.startNotice?.title == "Thay đổi sẽ không được lưu")
 }
 
 @Test func exportingLeavesOtherFilesAlone() throws {

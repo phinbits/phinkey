@@ -84,6 +84,7 @@ LRESULT CALLBACK HookThread::on_mouse(int code, WPARAM message, LPARAM data) {
     if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN ||
         message == WM_XBUTTONDOWN) {
       active_->router_.jump();
+      active_->router_.note_input();
     } else if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL) {
       active_->router_.on_scroll();
     }

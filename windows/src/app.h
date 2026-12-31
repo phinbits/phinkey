@@ -17,9 +17,13 @@
 #include "strings.h"
 #include "tray_icon.h"
 #include "tray_model.h"
+#include "update_flow.h"
 #include "windows_keyboard.h"
 
 namespace vkey {
+
+struct Swap;  // app_update.cpp
+std::shared_ptr<Swap> make_swap();
 
 // Sent by a second copy of the program before it quits.
 inline constexpr UINT kShowSettingsMessage = WM_APP + 2;
@@ -29,10 +33,16 @@ inline constexpr UINT_PTR kTrayTimer = 2;
 inline constexpr UINT_PTR kRecordingTimer = 3;
 // Reads the macro file again when another program had it open.
 inline constexpr UINT_PTR kMacroTimer = 4;
+// Waits for a pause in typing before an installed update restarts.
+inline constexpr UINT_PTR kRestartTimer = 5;
 // Posted when the macro file has changed. app.cpp uses the numbers below this one.
 inline constexpr UINT kMacroFileChanged = WM_APP + 7;
 // Posted when that can no longer be told, with the error.
 inline constexpr UINT kMacroWatchEnded = WM_APP + 8;
+// Posted by the threads that look for and install updates.
+inline constexpr UINT kUpdateChecked = WM_APP + 9;
+inline constexpr UINT kUpdatePrepared = WM_APP + 10;
+inline constexpr UINT kUpdateSwapped = WM_APP + 11;
 
 class App {
  public:
@@ -61,12 +71,28 @@ class App {
   void set_language(bool vietnamese);
   void set_app_language(UINT command, const std::string &app);
   void restart_elevated();
+  void look_for_update(bool asked);
+  void update_checked(LPARAM data);
+  void install_offer();
+  void update_prepared(LPARAM data);
+  void hand_over();
+  void swap_program();
+  void update_swapped(LPARAM data);
+  // Whether a window or the menu of ours is open, which a restart would close under the user's hands.
+  bool is_busy() const;
+  void end_swaps();
+  // Once typing works: the old program is of no more use.
+  void remove_old_program();
+  void open_releases();
+  // The click that the next answer belongs to.
+  void note_asked();
+  void show_menu_again(bool asked);
 
   std::string answer(const Question &question);
   std::string status();
   // These return what went wrong, or an empty string.
   std::string write_setting(const Change &change);
-  std::string import_settings(const std::string &settings);
+  std::string import_settings(const std::string &settings, bool &skipped);
   std::string draw_for_window(const Json &request);
   void show_settings(const std::string &tab = {});
   void record_for_window(bool recording);
@@ -101,7 +127,14 @@ class App {
   IconCache icons_;
   std::wstring reported_icon_problem_;
   std::string reported_save_problem_;
+  Updates updates_;
   bool menu_open_ = false;
+  POINT menu_at_{};  // where the menu was opened last
+  uint64_t asked_at_ = 0;
+  Handover handover_;
+  std::filesystem::path fresh_;
+  std::shared_ptr<Swap> swap_;
+  bool restarting_ = false;  // quitting to make way for the new version
 
   // Destroyed from the bottom up: the hooks stop first, then the keys still waiting are sent.
   OutputQueue queue_;

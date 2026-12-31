@@ -1,6 +1,7 @@
-func systemMenu(_ settings: MenuSettings, hasLog: Bool) -> MenuItem {
-    .submenu("Hệ thống", [
-        settings.toggle("Khởi động cùng máy", "start_at_login"),
+func systemMenu(_ settings: MenuSettings, hasLog: Bool, canUpdate: Bool) -> MenuItem {
+    var start = [settings.toggle("Khởi động cùng máy", "start_at_login")]
+    if canUpdate { start.append(settings.toggle("Tự kiểm tra bản mới", "check_updates")) }
+    return .submenu("Hệ thống", start + [
         .line,
         settings.toggle("Âm thanh khi chuyển ngôn ngữ", "switch_sound"),
         settings.toggle("Hiện ổ khoá khi bàn phím bị khoá", "lock_badge"),

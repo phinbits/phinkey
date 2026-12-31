@@ -20,7 +20,8 @@ pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, Strin
         }
         "import_settings" => {
             *settings = value.clone();
-            json!(true)
+            // As the core says of a setting it doesn't know.
+            json!({"skipped": !value["a_new_setting"].is_null()})
         }
         _ => json!({}),
     });

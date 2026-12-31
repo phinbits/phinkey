@@ -31,8 +31,10 @@ void App::replace_settings() {
   const int answer = MessageBoxW(nullptr, S_IMPORT_CONFIRM, S_APP,
                                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND);
   if (answer != IDYES) return;
-  const std::string problem = import_settings(content);
-  if (!problem.empty()) show_problem(nullptr, widen(problem));
+  bool skipped = false;
+  const std::string problem = import_settings(content, skipped);
+  if (!problem.empty()) return show_problem(nullptr, widen(problem));
+  if (skipped) MessageBoxW(nullptr, S_IMPORT_SKIPPED, S_APP, MB_ICONINFORMATION | MB_SETFOREGROUND);
 }
 
 }  // namespace vkey
