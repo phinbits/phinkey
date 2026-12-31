@@ -30,8 +30,14 @@ fn a_chosen_key_sign_is_read_back_and_one_letter_can_be_changed() {
 }
 
 #[test]
-fn everyone_starts_with_the_red_v_and_the_blue_e() {
+fn each_system_starts_with_its_own_look() {
     let (vietnamese, english) = (Icon::default().vietnamese, Icon::default().english);
-    assert_eq!([vietnamese.value, vietnamese.background], ["V", "key-red"]);
-    assert_eq!([english.value, english.background], ["E", "key-blue"]);
+    assert_eq!([vietnamese.value, english.value], ["V", "E"]);
+    let looks = [vietnamese.background, english.background];
+    if cfg!(target_os = "macos") {
+        assert_eq!(looks, ["auto", ""]);
+        assert!(english.outline && !vietnamese.outline);
+    } else {
+        assert_eq!(looks, ["key-red", "key-blue"]);
+    }
 }

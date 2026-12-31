@@ -4,6 +4,7 @@
 #include "json.h"
 #include "settings_file.h"
 #include "settings_model.h"
+#include "start_window.h"
 #include "wide_text.h"
 #include "strings.h"
 #include "temp_settings.h"
@@ -130,9 +131,21 @@ void settings_of_a_newer_version_are_imported_and_said_so() {
   CHECK(!core.import_settings("[]", skipped).empty() && !skipped);
 }
 
+void the_window_opens_by_itself_only_when_there_is_something_to_show() {
+  const auto at = [](Start start) { return start_window(start); };
+  CHECK(at({L"", true, false, false}) == StartWindow::Welcome);
+  CHECK(at({L"", true, false, true}) == StartWindow::Welcome);
+  CHECK(at({L"", true, true, true}) == StartWindow::Settings);
+  CHECK(at({L"", true, true, false}) == StartWindow::None);
+  CHECK(at({L"--tray", true, false, false}) == StartWindow::None);
+  CHECK(at({L"--replace", true, true, true}) == StartWindow::None);
+  CHECK(at({L"", false, false, false}) == StartWindow::None);  // PhinKey.exe has none
+}
+
 }  // namespace
 
 void settings_tests() {
+  the_window_opens_by_itself_only_when_there_is_something_to_show();
   settings_of_a_newer_version_are_imported_and_said_so();
   the_start_says_what_happened_to_the_settings_file();
   settings_move_to_another_computer();

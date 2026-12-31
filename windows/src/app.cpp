@@ -74,7 +74,7 @@ void App::send(std::span<const KeyEvent> events) {
   PostMessageW(window_, kInputRefused, 0, 0);
 }
 
-int App::run(bool open_window) {
+int App::run(StartWindow window) {
   create_window();
   if (!window_) {
     show_problem(nullptr, error_text(GetLastError()));
@@ -82,7 +82,7 @@ int App::run(bool open_window) {
   }
   start();
   // Quit may have been chosen while a message waited.
-  if (open_window && tray_) show_settings();
+  if (window != StartWindow::None && tray_) show_settings({}, window == StartWindow::Welcome);
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
     TranslateMessage(&message);
@@ -120,6 +120,7 @@ void App::create_window() {
 void App::start() {
   tray_ = std::make_unique<TrayIcon>(window_);
   refresh_tray();
+  start_settings_file();
   if (const std::wstring problem = foreground_.start(); !problem.empty()) {
     show_problem(nullptr, fill(S_WATCH_FAILED, problem));
   }
@@ -140,6 +141,15 @@ void App::start() {
     tray_->notify(fill(S_OTHER_KEYBOARD, other));
   }
   if (hook_problem.empty()) remove_old_program();
+}
+
+// Writes the file when there is none, so that the next start is no longer the first.
+void App::start_settings_file() {
+  std::error_code ignored;
+  if (std::filesystem::exists(settings_path_, ignored)) return;
+  const std::string path = json_path({"method"});
+  core_.set(path, core_.get(path));
+  save();
 }
 
 // On a thread of its own: the copy that started us may not have ended yet.

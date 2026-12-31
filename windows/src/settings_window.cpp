@@ -51,7 +51,7 @@ Handle job_that_ends_with_us() {
 
 }  // namespace
 
-std::wstring SettingsWindow::show(const std::string &tab) {
+std::wstring SettingsWindow::show(const std::string &tab, bool welcome) {
   if (is_open()) {
     request_ = tab;
     if (const HWND window = main_window(id_)) {
@@ -66,6 +66,7 @@ std::wstring SettingsWindow::show(const std::string &tab) {
   const std::wstring program = own_path();
   std::wstring command = L"\"" + program + L"\" " + kWindowArgument;
   if (!tab.empty()) command += L" --tab=" + widen(tab);
+  if (welcome) command += L" --welcome";
   STARTUPINFOW start{};
   start.cb = sizeof start;
   // Rune centres the window on the screen it is made on.

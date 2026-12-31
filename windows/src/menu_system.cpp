@@ -29,7 +29,7 @@ std::vector<Preset> icon_presets() {
       {S_ICON_BLOCK, {"text", "V", "", kAutomaticColor, false}, {"text", "E", "", "", true}},
       {S_ICON_LETTER, {"text", "V", "", "", false}, {"text", "E", "", "", false}},
       {S_ICON_OUTLINE, {"text", "VN", "", "", true}, {"text", "EN", "", "", true}},
-      {S_ICON_COLOR, {"text", "V", "#D32F2F", "", false}, {"text", "E", "#1976D2", "", false}},
+      {S_ICON_COLOR, {"text", "V", "", "#D32F2F", false}, {"text", "E", "", "#1976D2", false}},
   };
 }
 

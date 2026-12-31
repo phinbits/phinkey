@@ -175,6 +175,16 @@ fn an_icon_is_made_step_by_step() {
 }
 
 #[test]
+fn the_welcome_offers_the_icons_too() {
+    let mut window = Window::open(Tab::Typing);
+    assert!(!window.shows("Phím"));
+    window.0.update(|state, _| state.is_first_start = true);
+    window.settle();
+    window.click("Phím");
+    assert_eq!(saved("/icon/vietnamese/background"), "key-red");
+}
+
+#[test]
 fn a_picked_picture_is_kept_in_the_settings() {
     let folder = std::env::temp_dir().join(format!("phinkey-picture-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();

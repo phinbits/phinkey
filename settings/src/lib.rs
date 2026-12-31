@@ -41,6 +41,9 @@ const REFRESH: Duration = Duration::from_secs(1);
 /// The typing tab with its title bar, to centre by before the content has been measured.
 #[cfg(target_os = "macos")]
 const TYPICAL_HEIGHT: f64 = 430.0;
+/// The same for the first start, which also has the welcome, the permission notice and the icons.
+#[cfg(target_os = "macos")]
+const WELCOME_HEIGHT: f64 = 690.0;
 /// Its number in `windows/src/vkey.rc`.
 #[cfg(windows)]
 const APP_ICON: u16 = 1;
@@ -69,7 +72,15 @@ pub fn run() {
     // PhinKey chooses the screen on macOS too, and passes its visible area.
     #[cfg(target_os = "macos")]
     let app = match std::env::args().find_map(|argument| screen_area(&argument)) {
-        Some(area) => app.logical_position(corner_on(area)),
+        Some(area) => {
+            let is_welcome = std::env::args().any(|argument| argument == "--welcome");
+            let tall = if is_welcome {
+                WELCOME_HEIGHT
+            } else {
+                TYPICAL_HEIGHT
+            };
+            app.logical_position(corner_on(area, tall))
+        }
         None => app,
     };
     let handle = app.handle();
@@ -97,12 +108,12 @@ fn screen_area(argument: &str) -> Option<[f64; 4]> {
     numbers.try_into().ok()
 }
 
-/// Centred as Rune centres, a quarter of the spare height above, but for [`TYPICAL_HEIGHT`]: fitting
-/// the content keeps the top edge. Rune can only centre on a screen it chose itself, and centring
-/// after the window shows would make it jump.
+/// Centred as Rune centres, a quarter of the spare height above, but for the height it `will` get:
+/// fitting the content keeps the top edge. Rune can only centre on a screen it chose itself, and
+/// centring after the window shows would make it jump.
 #[cfg(target_os = "macos")]
-fn corner_on([x, y, width, height]: [f64; 4]) -> (f64, f64) {
-    let spare = (width - f64::from(page::WIDTH), height - TYPICAL_HEIGHT);
+fn corner_on([x, y, width, height]: [f64; 4], will: f64) -> (f64, f64) {
+    let spare = (width - f64::from(page::WIDTH), height - will);
     (x + spare.0 / 2.0, y + (spare.1 / 4.0).max(0.0))
 }
 
@@ -171,9 +182,12 @@ mod screen_tests {
     #[test]
     fn opens_on_the_screen_it_is_given() {
         let above = screen_area("--screen=-410,-1296,2304,1296").unwrap();
-        assert_eq!(corner_on(above), (462.0, -1079.5));
+        assert_eq!(corner_on(above, TYPICAL_HEIGHT), (462.0, -1079.5));
         // A screen lower than the window: the title bar stays on it.
-        assert_eq!(corner_on([0.0, 25.0, 800.0, 400.0]), (120.0, 25.0));
+        assert_eq!(
+            corner_on([0.0, 25.0, 800.0, 400.0], TYPICAL_HEIGHT),
+            (120.0, 25.0)
+        );
         assert_eq!(screen_area("--screen=1,2,3"), None);
         assert_eq!(screen_area("--welcome"), None);
     }

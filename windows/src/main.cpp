@@ -2,10 +2,13 @@
 #include "dialogs.h"
 #include "edition.h"
 #include "single_instance.h"
+#include "start_window.h"
 #include "strings.h"
 
 #include <objbase.h>
 #include <shlobj.h>
+
+#include <filesystem>
 
 #ifdef PHINKEY_GUI
 // The settings window, from settings/src/lib.rs.
@@ -83,6 +86,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
 #endif
   const bool replacing = std::wstring_view(arguments) == L"--replace";
   SingleInstance instance;
+  bool took_over = false;
   // --replace is for a copy that is about to quit. After an update that waits until the user has
   // closed its windows, however long that takes: giving up would leave no keyboard once it quits.
   if (!instance.wait(replacing ? INFINITE : 0)) {
@@ -91,6 +95,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
       return 0;
     }
     if (!take_over(instance)) return 0;
+    took_over = true;
   }
   const Com com;
   const std::wstring path = settings_path();
@@ -98,7 +103,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     show_problem(nullptr, S_NO_APPDATA);
     return 1;
   }
+  // Asked before the app, which moves a broken file away.
+  std::error_code ignored;
+  const bool has_settings = std::filesystem::exists(path, ignored);
   App app(path);
-  // Opened by hand, PhinKeyGUI shows what it is.
-  return app.run(kHasWindow && *arguments == L'\0');
+  return app.run(start_window({arguments, kHasWindow, has_settings, took_over}));
 }

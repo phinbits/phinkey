@@ -52,18 +52,20 @@ fn options(state: &State, look: &Look) -> El {
     group(rows, look)
 }
 
-fn icon(state: &State, look: &Look) -> El {
+/// The ready-made icons under their heading: also part of the welcome.
+pub fn ready_icons(state: &State, look: &Look) -> El {
     let tiles = presets(state.platform)
         .iter()
         .map(|preset| preset_tile(preset, state, look));
     let tiles = row().w_full().gap(NEAR).children(tiles);
-    let icon = section(
-        &format!("Biểu tượng trên {}", state.platform.bar()),
-        tiles,
-        look,
-    );
+    let heading = format!("Biểu tượng trên {}", state.platform.bar());
+    section(&heading, tiles, look)
+}
+
+fn icon(state: &State, look: &Look) -> El {
     let editor = state.icon.is_open.then(|| icon_view::view(state, look));
-    icon.gap(NEAR)
+    ready_icons(state, look)
+        .gap(NEAR)
         .children(editor)
         .child(icon_view::opener(state, look))
 }

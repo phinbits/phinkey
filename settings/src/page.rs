@@ -53,6 +53,10 @@ fn notices(state: &State, look: &Look) -> Vec<El> {
         let ask = (!state.is_trusted).then(ask);
         notices.push(notice(&state.problem, true, ask, look));
     }
+    // Part of the welcome, under what stops the typing. The Hệ thống tab has them already.
+    if state.is_first_start && state.tab != Tab::System {
+        notices.push(system::ready_icons(state, look));
+    }
     if let Some(Waiting::Import(_)) = &state.waiting {
         let question = "Thay toàn bộ cài đặt hiện tại? Gõ tắt và thiết lập ứng dụng đang có sẽ mất. Hãy xuất ra tệp trước nếu bạn muốn giữ lại.";
         let answers = row()

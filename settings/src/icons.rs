@@ -29,45 +29,34 @@ const fn icon(value: &'static str, background: &'static str, outline: bool) -> I
     }
 }
 
-const PRESETS: [Preset; 6] = [
+const fn preset(name: &'static str, vietnamese: Icon, english: Icon) -> Preset {
     Preset {
-        name: "Phím",
-        vietnamese: icon("V", key_sign::RED, false),
-        english: icon("E", key_sign::BLUE, false),
-    },
-    Preset {
-        name: "Khối",
-        vietnamese: icon("V", AUTOMATIC, false),
-        english: icon("E", "", true),
-    },
-    Preset {
-        name: "Chữ",
-        vietnamese: icon("V", "", false),
-        english: icon("E", "", false),
-    },
-    Preset {
-        name: "Viền",
-        vietnamese: icon("VN", "", true),
-        english: icon("EN", "", true),
-    },
-    Preset {
-        name: "Màu",
-        vietnamese: icon("V", "#D32F2F", false),
-        english: icon("E", "#1976D2", false),
-    },
-    Preset {
-        name: "Cờ",
-        vietnamese: icon("🇻🇳", "", false),
-        english: icon("🇬🇧", "", false),
-    },
-];
+        name,
+        vietnamese,
+        english,
+    }
+}
 
-/// Windows has no pictures for flags.
+const KEYS: Preset = preset(
+    "Phím",
+    icon("V", key_sign::RED, false),
+    icon("E", key_sign::BLUE, false),
+);
+const BLOCK: Preset = preset("Khối", icon("V", AUTOMATIC, false), icon("E", "", true));
+const LETTERS: Preset = preset("Chữ", icon("V", "", false), icon("E", "", false));
+const OUTLINE: Preset = preset("Viền", icon("VN", "", true), icon("EN", "", true));
+const COLOURED: Preset = preset(
+    "Màu",
+    icon("V", "#D32F2F", false),
+    icon("E", "#1976D2", false),
+);
+const FLAGS: Preset = preset("Cờ", icon("🇻🇳", "", false), icon("🇬🇧", "", false));
+
+/// Each system's own start comes first. Windows has no pictures for flags.
 pub fn presets(platform: Platform) -> &'static [Preset] {
-    if platform == Platform::Mac {
-        &PRESETS
-    } else {
-        &PRESETS[..5]
+    match platform {
+        Platform::Mac => &[BLOCK, KEYS, LETTERS, OUTLINE, COLOURED, FLAGS],
+        Platform::Windows => &[KEYS, BLOCK, LETTERS, OUTLINE, COLOURED],
     }
 }
 

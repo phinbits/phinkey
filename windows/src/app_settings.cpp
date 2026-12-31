@@ -93,8 +93,8 @@ std::string App::draw_for_window(const Json &request) {
                      drawn.rgba + "\"}");
 }
 
-void App::show_settings(const std::string &tab) {
-  if (const std::wstring problem = settings_.show(tab); !problem.empty()) {
+void App::show_settings(const std::string &tab, bool welcome) {
+  if (const std::wstring problem = settings_.show(tab, welcome); !problem.empty()) {
     show_problem(nullptr, fill(S_WINDOW_FAILED, problem));
   }
 }

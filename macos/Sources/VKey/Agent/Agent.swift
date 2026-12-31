@@ -41,17 +41,21 @@ final class Agent: NSObject, NSApplicationDelegate {
             }
         }
         // Before the alert, because a change made while it is open writes the file.
-        let isFirstRun = !FileManager.default.fileExists(atPath: Agent.settingsPath)
+        let hasNoFile = !FileManager.default.fileExists(atPath: Agent.settingsPath)
+        // A broken file that was set aside leaves none either, and is no first run.
+        let isFirstRun = hasNoFile && core.startNotice == nil
         if let notice = core.startNotice {
             Log.write(notice.log)
             Alert.show(notice.title, notice.text)
         }
         if isFirstRun {
             SettingsProcess.show(welcome: true)
-            startFile()
-            LoginItem.apply(enabled: startsAtLogin == true)
         } else if !health.isTrusted || Restart.happened {
             SettingsProcess.show()
+        }
+        if hasNoFile {
+            startFile()
+            LoginItem.apply(enabled: startsAtLogin == true)
         }
     }
 

@@ -14,6 +14,7 @@
 #include "settings_file.h"
 #include "settings_port.h"
 #include "settings_window.h"
+#include "start_window.h"
 #include "strings.h"
 #include "tray_icon.h"
 #include "tray_model.h"
@@ -50,7 +51,7 @@ class App {
   App(const App &) = delete;
   App &operator=(const App &) = delete;
 
-  int run(bool open_window);
+  int run(StartWindow window);
 
  private:
   static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM wide, LPARAM data);
@@ -58,6 +59,7 @@ class App {
 
   void create_window();
   void start();
+  void start_settings_file();
   void close();
   void on_taskbar_created();
   void send(std::span<const KeyEvent> events);
@@ -94,7 +96,7 @@ class App {
   std::string write_setting(const Change &change);
   std::string import_settings(const std::string &settings, bool &skipped);
   std::string draw_for_window(const Json &request);
-  void show_settings(const std::string &tab = {});
+  void show_settings(const std::string &tab = {}, bool welcome = false);
   void record_for_window(bool recording);
 
   void open_macro_file();
