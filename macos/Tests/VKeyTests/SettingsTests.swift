@@ -20,6 +20,31 @@ import Testing
     }
 }
 
+/// The pixel of the icon as a screen of this scale shows it, counted from the top left of the key.
+private func pixel(_ icon: NSImage, scale: Int, _ x: Int, _ y: Int) -> [Int] {
+    let picture = icon.picture(height: 18 * scale)
+    let hex = Array(picture?["rgba"] as? String ?? "")
+    let start = ((y + scale) * (picture?["width"] as? Int ?? 0) + x + scale) * 8
+    return stride(from: start, to: start + 8, by: 2).map { Int(String(hex[$0..<$0 + 2]), radix: 16) ?? -1 }
+}
+
+@Test func aKeyIsDrawnInItsOwnColoursForEachScreen() {
+    let key = { (value: String, background: String) in
+        IconRenderer.image(IconStyle(["kind": "text", "value": value, "background": background]))
+    }
+    let (v, e) = (key("V", "key-red"), key("E", "key-blue"))
+    #expect(!v.isTemplate && !e.isTemplate && v.size == NSSize(width: 18, height: 18))
+    // Inside a stroke of each letter, and the side of the key below it.
+    for scale in [1, 2] {
+        #expect(pixel(e, scale: scale, 6 * scale - (scale == 2 ? 1 : 0), 7 * scale) == [0x1F, 0x5F, 0xBF, 255], "\(scale)x")
+        #expect(pixel(v, scale: scale, 8 * scale - 1, 9 * scale) == [0xCB, 0x2B, 0x28, 255], "\(scale)x")
+        #expect(pixel(v, scale: scale, 8 * scale, 15 * scale)[0] < 0xE0, "\(scale)x")
+    }
+    let badged = IconRenderer.badged(v, .warning)
+    #expect(!badged.isTemplate && badged.size.width > v.size.width)
+    #expect(key("VN", "key-red").picture(height: 36)?["rgba"] as? String != key("", "key-red").picture(height: 36)?["rgba"] as? String)
+}
+
 @Test func aLockedKeyboardSaysWhoLockedItAndWhatToDo() {
     let named = Health.State.blocked(by: "Vivaldi")
     #expect(named.explanation?.contains("Vivaldi") == true && named.advice?.contains("Vivaldi") == true)

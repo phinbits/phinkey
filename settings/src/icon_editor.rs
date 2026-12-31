@@ -3,6 +3,7 @@
 
 use rune::{FileDialogOptions, Pixels, PopupItem, PopupMenu, TextEdit, Tx};
 use serde_json::{Value, json};
+use vkey_core::key_sign;
 
 use crate::agent;
 use crate::icons::AUTOMATIC;
@@ -105,13 +106,31 @@ pub fn part<'a>(style: &'a Value, name: &str) -> &'a str {
 }
 
 pub fn frame(style: &Value) -> &'static str {
-    if !part(style, "background").is_empty() {
+    let background = part(style, "background");
+    if is_key(background) {
+        return "key";
+    }
+    if !background.is_empty() {
         return "filled";
     }
     if style["outline"] == true {
         "outline"
     } else {
         "none"
+    }
+}
+
+pub fn is_key(background: &str) -> bool {
+    [key_sign::RED, key_sign::BLUE].contains(&background)
+}
+
+/// What the background becomes with this frame. A key takes the colour of its language.
+pub fn frame_background(frame: &str, language: Language) -> &'static str {
+    match (frame, language) {
+        ("filled", _) => AUTOMATIC,
+        ("key", Language::Vietnamese) => key_sign::RED,
+        ("key", Language::English) => key_sign::BLUE,
+        _ => "",
     }
 }
 
@@ -129,6 +148,7 @@ pub fn fill(state: &mut State) {
     let (value, foreground) = (text("value"), text("foreground"));
     let background = match part(style, "background") {
         AUTOMATIC => TextEdit::default(),
+        key if is_key(key) => TextEdit::default(),
         colour => TextEdit::new(colour),
     };
     (

@@ -1,6 +1,7 @@
 #include "icon_renderer.h"
 
 #include "strings.h"
+#include "vkey.h"
 
 #include <objidl.h>
 
@@ -13,6 +14,8 @@ using std::min;
 
 #include <charconv>
 #include <cmath>
+#include <memory>
+#include <optional>
 
 namespace vkey {
 namespace {
@@ -20,6 +23,15 @@ namespace {
 using namespace Gdiplus;
 
 Color opaque(uint32_t rgb) { return Color(0xFF000000u | rgb); }
+
+std::optional<vk_key_sign> key_of(const IconRequest &request) {
+  const IconStyle &style = request.style;
+  const char *letter = style.kind == "text" ? style.value.c_str() : "";
+  vk_key_sign sign{};
+  const float size = static_cast<float>(request.size);
+  if (!vk_key_sign_of(style.background.c_str(), size, letter, &sign)) return std::nullopt;
+  return sign;
+}
 
 bool is_light(uint32_t rgb) {
   const uint32_t red = rgb >> 16, green = (rgb >> 8) & 0xFF, blue = rgb & 0xFF;
@@ -29,6 +41,7 @@ bool is_light(uint32_t rgb) {
 // Automatic text must be readable on what is behind it: the box if there is one, else the taskbar.
 Color text_color(const IconRequest &request) {
   if (const auto chosen = parse_color(request.style.foreground)) return opaque(*chosen);
+  if (const auto key = key_of(request)) return opaque(key->ink);
   const auto box = parse_color(request.style.background);
   const bool on_light = box ? is_light(*box) : request.light_taskbar;
   return opaque(on_light ? 0x1A1A1A : 0xFFFFFF);
@@ -48,10 +61,46 @@ bool cuts_out(const IconStyle &style) {
   return style.background == kAutomaticColor && style.kind != "image";
 }
 
+// The key without what is on it. It is put together on a canvas of its own and then poured into the
+// outline, because GDI+ clips with hard edges.
+void draw_key(Graphics &graphics, const vk_key_sign &key, int size) {
+  PointF tile[49];
+  for (int i = 0; i < 49; ++i) tile[i] = PointF(key.tile[i * 2], key.tile[i * 2 + 1]);
+  GraphicsPath outline;
+  outline.AddBeziers(tile, 49);
+  outline.CloseFigure();
+  const REAL side = static_cast<REAL>(size);
+  Bitmap layer(size, size, PixelFormat32bppARGB);
+  {
+    Graphics on(&layer);
+    on.SetSmoothingMode(SmoothingModeAntiAlias);
+    on.SetPixelOffsetMode(PixelOffsetModeHalf);
+    on.Clear(opaque(key.side));
+    // The face is the same tile, moved up.
+    std::unique_ptr<GraphicsPath> face(outline.Clone());
+    Matrix up;
+    up.Translate(0, -key.lip);
+    face->Transform(&up);
+    LinearGradientBrush shade(PointF(0, -key.lip), PointF(0, side - key.lip), opaque(key.face_top),
+                              opaque(key.face_bottom));
+    shade.SetWrapMode(WrapModeTileFlipXY);
+    on.FillPath(&shade, face.get());
+    const Pen edge(Color(0x80000000u | key.edge), side * 50 / 824);
+    on.DrawPath(&edge, &outline);
+  }
+  const TextureBrush poured(&layer);
+  graphics.FillPath(&poured, &outline);
+}
+
 // Returns the space left for the content. A letter or symbol is as big without a box as in a
 // filled one.
 RectF draw_box(Graphics &graphics, const IconRequest &request) {
   const REAL size = static_cast<REAL>(request.size);
+  if (const auto key = key_of(request)) {
+    draw_key(graphics, *key, request.size);
+    const REAL padding = size * 0.16f;
+    return RectF(padding, padding / 2, size - 2 * padding, size - key->lip - padding);
+  }
   const REAL line = request.style.outline ? std::max(1.0f, std::round(size / 16)) : 0;
   const auto background = parse_color(request.style.background);
   RectF box(line / 2, line / 2, size - line, size - line);
@@ -105,6 +154,16 @@ std::wstring draw_glyphs(Graphics &graphics, const IconRequest &request, const G
 }
 
 std::wstring draw_text(Graphics &graphics, const IconRequest &request) {
+  if (const auto key = key_of(request); key && key->letter_points > 0) {
+    draw_key(graphics, *key, request.size);
+    PointF letter[12];
+    for (uint32_t i = 0; i < key->letter_points; ++i) {
+      letter[i] = PointF(key->letter[i * 2], key->letter[i * 2 + 1]);
+    }
+    const SolidBrush ink(text_color(request));
+    graphics.FillPolygon(&ink, letter, static_cast<INT>(key->letter_points));
+    return {};
+  }
   const FontFamily font(L"Segoe UI");
   return draw_glyphs(graphics, request, {widen(request.style.value), font});
 }

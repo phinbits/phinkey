@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::controls::{CONTROL, button, segments, small_button, text_field};
 use crate::icon_editor::{
-    LANGUAGES, Language, Part, change, choose_kind, fill, frame, part, pick_image, pick_symbol,
-    save_typed, style, toggle,
+    LANGUAGES, Language, Part, change, choose_kind, fill, frame, frame_background, part,
+    pick_image, pick_symbol, save_typed, style, toggle,
 };
 use crate::icons::AUTOMATIC;
 use crate::look::{CORNER, INSET, Look, NEAR, body, caption, paint};
@@ -15,7 +15,12 @@ use crate::platform::Platform;
 use crate::state::State;
 
 const KINDS: &[(&str, &str)] = &[("Chữ", "text"), ("Ký hiệu", "symbol"), ("Ảnh", "image")];
-const FRAMES: &[(&str, &str)] = &[("Không", "none"), ("Viền", "outline"), ("Đặc", "filled")];
+const FRAMES: &[(&str, &str)] = &[
+    ("Không", "none"),
+    ("Viền", "outline"),
+    ("Đặc", "filled"),
+    ("Phím", "key"),
+];
 const COLOURS: [(&str, &str); 8] = [
     ("Trắng", "#FFFFFF"),
     ("Đen", "#000000"),
@@ -55,7 +60,7 @@ pub fn view(state: &State, look: &Look) -> El {
         .children(previews(state));
     let kind = segments("Hiển thị", KINDS, part(style, "kind"), look, choose_kind);
     let frames = segments("Khung", FRAMES, frame(style), look, |state, frame| {
-        let background = if frame == "filled" { AUTOMATIC } else { "" };
+        let background = frame_background(frame, state.icon.language);
         change(
             state,
             &[

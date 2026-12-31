@@ -175,6 +175,15 @@ fn an_icon_is_made_step_by_step() {
 }
 
 #[test]
+fn the_key_sign_is_chosen_and_keeps_its_key_when_a_letter_changes() {
+    let mut window = Window::open(Tab::System);
+    window.click("Phím");
+    assert_eq!(saved("/icon/vietnamese/background"), "key-red");
+    assert_eq!(saved("/icon/english/background"), "key-blue");
+    assert_eq!(saved("/icon/english/value"), "E");
+}
+
+#[test]
 fn an_import_says_that_something_was_skipped() {
     let folder = std::env::temp_dir().join(format!("phinkey-newer-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();

@@ -77,6 +77,19 @@ uint32_t vk_opened(const vk_handle *handle);
 // know is left out, and *skipped says so. Returns NULL unless the file is refused.
 char *vk_import_settings(vk_handle *handle, const char *json, bool *skipped);
 
+// The menu sign drawn as a keyboard key, for a box of `size` pixels. Points are x and y in turn,
+// from the top left. The tile is where the outline starts, then three points for each curve.
+typedef struct {
+  float tile[98];
+  float letter[24];
+  uint32_t letter_points;  // 0: write the letter in a font
+  float lip;               // the height of the key's side under its face
+  uint32_t face_top, face_bottom, side, edge, ink;  // 0xRRGGBB
+} vk_key_sign;
+
+// Fills `out` and returns true when an icon's background makes it a key.
+bool vk_key_sign_of(const char *background, float size, const char *letter, vk_key_sign *out);
+
 // Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
 uint32_t vk_import_macros(vk_handle *handle, const char *content);
 

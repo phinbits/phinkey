@@ -1,6 +1,7 @@
 //! The ready-made pairs of menu bar icons.
 
 use serde_json::{Value, json};
+use vkey_core::key_sign;
 
 use crate::platform::Platform;
 
@@ -28,7 +29,7 @@ const fn icon(value: &'static str, background: &'static str, outline: bool) -> I
     }
 }
 
-const PRESETS: [Preset; 5] = [
+const PRESETS: [Preset; 6] = [
     Preset {
         name: "Khối",
         vietnamese: icon("V", AUTOMATIC, false),
@@ -50,6 +51,11 @@ const PRESETS: [Preset; 5] = [
         english: icon("E", "#1976D2", false),
     },
     Preset {
+        name: "Phím",
+        vietnamese: icon("V", key_sign::RED, false),
+        english: icon("E", key_sign::BLUE, false),
+    },
+    Preset {
         name: "Cờ",
         vietnamese: icon("🇻🇳", "", false),
         english: icon("🇬🇧", "", false),
@@ -61,7 +67,7 @@ pub fn presets(platform: Platform) -> &'static [Preset] {
     if platform == Platform::Mac {
         &PRESETS
     } else {
-        &PRESETS[..4]
+        &PRESETS[..5]
     }
 }
 

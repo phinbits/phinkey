@@ -49,6 +49,7 @@ enum IconRenderer {
     }
 
     static func image(_ style: IconStyle) -> NSImage {
+        if KeySign.of(style, size: boxHeight) != nil { return keyImage(style) }
         let foreground = color(style.foreground)
         let fill = color(style.background)
         let cutsOut = style.background == IconStyle.automatic && !hasOwnColours(style)
@@ -74,6 +75,39 @@ enum IconRenderer {
         image.isTemplate = foreground == nil && fill == nil && !hasOwnColours(style)
         image.accessibilityDescription = style.value
         return image
+    }
+
+    /// A keyboard key in its own colours, so never a template.
+    private static func keyImage(_ style: IconStyle) -> NSImage {
+        let image = NSImage(size: NSSize(width: height, height: height), flipped: false) { bounds in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // Asked for here, so that each screen gets the drawing for its own pixels.
+            let scale = abs(context.convertToDeviceSpace(CGSize(width: 1, height: 1)).width)
+            guard let sign = KeySign.of(style, size: boxHeight * scale) else { return false }
+            let box = bounds.insetBy(dx: (height - boxHeight) / 2, dy: (height - boxHeight) / 2)
+            let ink = color(style.foreground) ?? sign.ink
+            context.saveGState()
+            context.translateBy(x: box.minX, y: box.maxY)
+            context.scaleBy(x: 1 / scale, y: -1 / scale)
+            sign.draw(in: context, ink: ink)
+            context.restoreGState()
+            if sign.letter.isEmpty {
+                drawOnFace(style, box: box, lip: sign.lip / scale, ink: ink)
+            }
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = style.value
+        return image
+    }
+
+    /// What has no drawing of its own, centred on the key's face.
+    private static func drawOnFace(_ style: IconStyle, box: NSRect, lip: CGFloat, ink: NSColor) {
+        let content = content(style, tint: ink)
+        let shrink = min(1, 12 / max(content.size.width, 1), 10 / max(content.size.height, 1))
+        let size = NSSize(width: content.size.width * shrink, height: content.size.height * shrink)
+        let origin = NSPoint(x: box.midX - size.width / 2, y: box.maxY - (box.height - lip + size.height) / 2)
+        content.draw(in: NSRect(origin: origin, size: size))
     }
 
     /// The icon as the menu bar shows it. macOS colours a template only there.

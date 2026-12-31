@@ -74,6 +74,7 @@
 #define S_ICON_BLOCK W("Khối")
 #define S_ICON_LETTER W("Chữ")
 #define S_ICON_OUTLINE W("Viền")
+#define S_ICON_KEY W("Phím")
 #define S_ICON_COLOR W("Màu")
 #define S_EXPORT W("Xuất cài đặt...")
 #define S_IMPORT W("Nhập cài đặt...")

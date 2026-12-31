@@ -15,10 +15,11 @@ license = "MIT"
 rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "text-full", "text-edit", "accessibility", "cpu-boot", "desktop-shell", "native-file-dialog", "virtual-list", "metal-backend"] }
 rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
 serde_json = "1"
+# For the key sign. On Windows also the one static library with the typing core in it: see
+# `windows/build.sh`.
+vkey-core = { path = "../core" }
 
 [target.'cfg(windows)'.dependencies]
-# One static library with the typing core in it: see `windows/build.sh`.
-vkey-core = { path = "../core" }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [features]

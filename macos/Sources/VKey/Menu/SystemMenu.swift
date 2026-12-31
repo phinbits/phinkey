@@ -22,6 +22,7 @@ private func iconMenu(_ settings: MenuSettings) -> MenuItem {
         ("Chữ", icon("V"), icon("E")),
         ("Viền", icon("VN", outline: true), icon("EN", outline: true)),
         ("Màu", icon("V", background: "#D32F2F"), icon("E", background: "#1976D2")),
+        ("Phím", icon("V", background: "key-red"), icon("E", background: "key-blue")),
         ("Cờ", icon("🇻🇳"), icon("🇬🇧")),
     ]
     let current = ["vietnamese", "english"].map { IconStyle(settings.value(["icon", $0])) }

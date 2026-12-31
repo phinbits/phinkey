@@ -6,6 +6,7 @@ pub mod controller;
 pub mod english;
 pub mod ffi;
 pub mod hotkey;
+pub mod key_sign;
 mod lenient;
 pub mod macros;
 pub mod method;

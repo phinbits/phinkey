@@ -1,6 +1,7 @@
 //! Everything the user can change, kept in one JSON file.
 
 use crate::hotkey::Hotkey;
+use crate::key_sign;
 use crate::macros::Table;
 use crate::method::Method;
 use serde::{Deserialize, Serialize};
@@ -134,7 +135,14 @@ pub struct Icon {
 }
 
 impl Default for Icon {
+    /// The sign everyone starts with: `Icon::block()` or `Icon::keys()`.
     fn default() -> Self {
+        Icon::block()
+    }
+}
+
+impl Icon {
+    fn block() -> Self {
         Icon {
             vietnamese: IconStyle {
                 value: "V".into(),
@@ -148,6 +156,19 @@ impl Default for Icon {
             },
         }
     }
+
+    /// The red key with a V and the blue one with an E.
+    pub fn keys() -> Self {
+        let key = |value: &str, background: &str| IconStyle {
+            value: value.into(),
+            background: background.into(),
+            ..IconStyle::default()
+        };
+        Icon {
+            vietnamese: key("V", key_sign::RED),
+            english: key("E", key_sign::BLUE),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -159,7 +180,8 @@ pub struct IconStyle {
     /// `#RRGGBB`; empty follows the menu bar or taskbar.
     pub foreground: String,
     /// `#RRGGBB`; empty draws no box behind the icon; `auto` draws one in the colour of the menu
-    /// bar's or taskbar's own icons and cuts the icon out of it.
+    /// bar's or taskbar's own icons and cuts the icon out of it; `key-red` and `key-blue` draw a
+    /// keyboard key with the content on it.
     pub background: String,
     pub outline: bool,
 }

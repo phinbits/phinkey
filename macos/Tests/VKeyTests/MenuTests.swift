@@ -77,7 +77,7 @@ private let someApp = (id: "a.b", name: "Some App")
         "Phím chuyển thứ hai", "Không dùng", "Control + Shift", "Option + Z", "---",
         "Khôi phục từ đang gõ", "Không dùng", "Esc", "Control",
     ])
-    #expect(titles(find(menu, "Biểu tượng")?.items ?? []) == ["Khối", "Chữ", "Viền", "Màu", "Cờ"])
+    #expect(titles(find(menu, "Biểu tượng")?.items ?? []) == ["Khối", "Chữ", "Viền", "Màu", "Phím", "Cờ"])
     #expect(find(menu, "Khối")?.checked == true)
     #expect(find(temp.menu(), "Thiết lập cho Some App") == nil)
 }
