@@ -15,17 +15,20 @@
 - **Chuyển Việt/Anh:** bấm Ctrl+Shift hoặc biểu tượng PhinKey.
 - **Riêng tư:** không ghi lại nội dung bạn gõ; chỉ kết nối mạng để kiểm tra và tải bản mới.
 - **Cập nhật:** chọn "Kiểm tra bản mới" trong menu, hoặc bật "Tự kiểm tra bản mới" (mặc định tắt).
+- **Biểu tượng theo ý bạn:** chọn kiểu có sẵn, gõ chữ, hoặc dùng ảnh của riêng bạn (kể cả SVG).
+
+<p align="center"><img src="docs/images/icons.png" width="561" alt="Vài biểu tượng mẫu trên thanh sáng và thanh tối"></p>
 
 ## Nhẹ hết mức có thể
 
 - **Chỉ dùng thứ đang cần:** đóng cửa sổ cài đặt là giải phóng hết bộ nhớ của cửa sổ đó.
 - **Native trên từng hệ điều hành:** không nhúng trình duyệt.
-- **Windows có hai bản, gõ như nhau:** không cần cửa sổ cài đặt thì chọn bản nhỏ.
+- **Windows có hai bản, gõ như nhau:** không cần cửa sổ cài đặt thì chọn bản Lite.
 
 | Bản cho Windows | Dung lượng | Chỉnh cài đặt |
 | --- | --- | --- |
-| `PhinKey.exe` | 2,8 MB | trong menu |
-| `PhinKeyGUI.exe` | 18,7 MB | trong menu và cửa sổ riêng |
+| `PhinKey.exe` | 21,4 MB | trong cửa sổ riêng và trong menu |
+| `PhinKeyLite.exe` | 2,9 MB | trong menu |
 
 ## Dùng thử
 
@@ -39,7 +42,7 @@ Hoặc tải [PhinKey.dmg](https://github.com/phinbits/phinkey/releases/latest/d
 
 PhinKey chưa được Apple chứng thực nên macOS sẽ chặn lần mở đầu tiên. Vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** (System Settings → Privacy & Security), bấm **Vẫn mở** (Open Anyway). Sau đó cấp quyền **Trợ năng** khi được hỏi, để PhinKey đọc phím bạn bấm và gõ chữ.
 
-**Windows 10 trở lên.** Tải [PhinKey.exe](https://github.com/phinbits/phinkey/releases/latest/download/PhinKey.exe) hoặc [PhinKeyGUI.exe](https://github.com/phinbits/phinkey/releases/latest/download/PhinKeyGUI.exe) rồi chạy. Nếu Windows báo đã bảo vệ máy tính của bạn, bấm **Thông tin thêm** (More info), rồi **Vẫn chạy** (Run anyway).
+**Windows 10 trở lên.** Tải [PhinKey.exe](https://github.com/phinbits/phinkey/releases/latest/download/PhinKey.exe) rồi chạy. Muốn nhẹ nhất thì tải [PhinKeyLite.exe](https://github.com/phinbits/phinkey/releases/latest/download/PhinKeyLite.exe), bản không có cửa sổ cài đặt. Nếu Windows báo đã bảo vệ máy tính của bạn, bấm **Thông tin thêm** (More info), rồi **Vẫn chạy** (Run anyway).
 
 <details>
 <summary>Tự build trên máy Mac</summary>
@@ -54,7 +57,7 @@ Bản cho Windows cần thêm MinGW-w64:
 
 ```sh
 rustup target add x86_64-pc-windows-gnu
-windows/build.sh    # tạo PhinKey.exe và PhinKeyGUI.exe trong build/windows
+windows/build.sh    # tạo PhinKey.exe và PhinKeyLite.exe trong build/windows
 ```
 
 </details>
