@@ -1,6 +1,7 @@
 #include "check.h"
 #include "command_line.h"
 #include "debug_log.h"
+#include "icon_colors.h"
 #include "json.h"
 #include "settings_file.h"
 #include "settings_model.h"
@@ -142,9 +143,32 @@ void the_window_opens_by_itself_only_when_there_is_something_to_show() {
   CHECK(at({L"", false, false, false}) == StartWindow::None);  // PhinKey.exe has none
 }
 
+void an_icon_is_drawn_in_colours_that_can_be_read() {
+  const auto picture = [](const char *foreground, const char *background) {
+    return IconStyle{"image", "", foreground, background, false};
+  };
+  const auto letter = [](const char *foreground, const char *background) {
+    return IconStyle{"text", "V", foreground, background, false};
+  };
+  CHECK(cuts_out(letter("", kAutomaticColor)) && cuts_out(picture(kAutomaticColor, kAutomaticColor)));
+  CHECK(cuts_out(picture("#00FF00", kAutomaticColor)) && !cuts_out(picture("", kAutomaticColor)));
+  CHECK(!cuts_out(letter("", "#D32F2F")) && !cuts_out(letter("", "")));
+  CHECK(box_color(picture("", kAutomaticColor)) == 0xFFFFFFu);
+  CHECK(!box_color(letter("", kAutomaticColor)) && !box_color(letter("", kRedKey)));
+  CHECK(box_color(letter("", "#D32F2F")) == 0xD32F2Fu);
+  // What is chosen, then the key's own, then what can be read on the box or the taskbar.
+  CHECK(ink_color(letter("#123456", kRedKey), false) == 0x123456u);
+  CHECK(ink_color(letter("", kRedKey), false) == 0xCB2B28u);
+  CHECK(ink_color(letter("", kBlueKey), true) == 0x1F5FBFu);
+  CHECK(ink_color(letter("", ""), true) == 0x1A1A1Au && ink_color(letter("", ""), false) == 0xFFFFFFu);
+  CHECK(ink_color(letter("", "#000000"), true) == 0xFFFFFFu);
+  CHECK(ink_color(picture(kAutomaticColor, "#FFFFFF"), false) == 0x1A1A1Au);
+}
+
 }  // namespace
 
 void settings_tests() {
+  an_icon_is_drawn_in_colours_that_can_be_read();
   the_window_opens_by_itself_only_when_there_is_something_to_show();
   settings_of_a_newer_version_are_imported_and_said_so();
   the_start_says_what_happened_to_the_settings_file();

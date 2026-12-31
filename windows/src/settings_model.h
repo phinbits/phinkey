@@ -11,6 +11,9 @@ namespace vkey {
 
 // A background that takes the colour of the taskbar's own icons.
 inline constexpr const char *kAutomaticColor = "auto";
+// Backgrounds that make the icon a keyboard key.
+inline constexpr const char *kRedKey = "key-red";
+inline constexpr const char *kBlueKey = "key-blue";
 
 struct IconStyle {
   std::string kind;  // text, symbol or image

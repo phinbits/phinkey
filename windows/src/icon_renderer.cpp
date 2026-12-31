@@ -1,16 +1,11 @@
 #include "icon_renderer.h"
 
+#include "gdi_plus.h"
+#include "icon_colors.h"
+#include "key_drawing.h"
 #include "strings.h"
 #include "vkey.h"
 
-#include <objidl.h>
-
-#include <algorithm>
-namespace Gdiplus {
-using std::max;
-using std::min;
-}  // namespace Gdiplus
-#include <gdiplus.h>
 #include <shlwapi.h>
 
 #include <charconv>
@@ -26,40 +21,8 @@ using namespace Gdiplus;
 
 Color opaque(uint32_t rgb) { return Color(0xFF000000u | rgb); }
 
-std::optional<vk_key_sign> key_of(const IconRequest &request) {
-  const IconStyle &style = request.style;
-  const char *letter = style.kind == "text" ? style.value.c_str() : "";
-  vk_key_sign sign{};
-  const float size = static_cast<float>(request.size);
-  if (!vk_key_sign_of(style.background.c_str(), size, letter, &sign)) return std::nullopt;
-  return sign;
-}
-
-bool is_light(uint32_t rgb) {
-  const uint32_t red = rgb >> 16, green = (rgb >> 8) & 0xFF, blue = rgb & 0xFF;
-  return red * 299 + green * 587 + blue * 114 > 150 * 1000;
-}
-
-// An automatic badge is one colour, so its letter is a hole that shows the taskbar.
-bool cuts_out(const IconStyle &style) {
-  // A picture in its own colors can't be a hole.
-  const bool own_colors = style.kind == "image" && style.foreground.empty();
-  return style.background == kAutomaticColor && !own_colors;
-}
-
-// The box behind the icon, white for a picture that can't be cut out of an automatic one.
-std::optional<uint32_t> box_color(const IconStyle &style) {
-  if (style.background == kAutomaticColor && !cuts_out(style)) return 0xFFFFFF;
-  return parse_color(style.background);
-}
-
-// Automatic text must be readable on what is behind it: the box if there is one, else the taskbar.
-Color text_color(const IconRequest &request) {
-  if (const auto chosen = parse_color(request.style.foreground)) return opaque(*chosen);
-  if (const auto key = key_of(request)) return opaque(key->ink);
-  const auto box = box_color(request.style);
-  const bool on_light = box ? is_light(*box) : request.light_taskbar;
-  return opaque(on_light ? 0x1A1A1A : 0xFFFFFF);
+Color ink_of(const IconRequest &request) {
+  return opaque(ink_color(request.style, request.light_taskbar));
 }
 
 void add_rounded_box(GraphicsPath &path, const RectF &box) {
@@ -71,42 +34,11 @@ void add_rounded_box(GraphicsPath &path, const RectF &box) {
   path.CloseFigure();
 }
 
-// The key without what is on it. It is put together on a canvas of its own and then poured into the
-// outline, because GDI+ clips with hard edges.
-void draw_key(Graphics &graphics, const vk_key_sign &key, int size) {
-  PointF tile[49];
-  for (int i = 0; i < 49; ++i) tile[i] = PointF(key.tile[i * 2], key.tile[i * 2 + 1]);
-  GraphicsPath outline;
-  outline.AddBeziers(tile, 49);
-  outline.CloseFigure();
-  const REAL side = static_cast<REAL>(size);
-  Bitmap layer(size, size, PixelFormat32bppARGB);
-  {
-    Graphics on(&layer);
-    on.SetSmoothingMode(SmoothingModeAntiAlias);
-    on.SetPixelOffsetMode(PixelOffsetModeHalf);
-    on.Clear(opaque(key.side));
-    // The face is the same tile, moved up.
-    std::unique_ptr<GraphicsPath> face(outline.Clone());
-    Matrix up;
-    up.Translate(0, -key.lip);
-    face->Transform(&up);
-    LinearGradientBrush shade(PointF(0, -key.lip), PointF(0, side - key.lip), opaque(key.face_top),
-                              opaque(key.face_bottom));
-    shade.SetWrapMode(WrapModeTileFlipXY);
-    on.FillPath(&shade, face.get());
-    const Pen edge(Color(0x80000000u | key.edge), side * 50 / 824);
-    on.DrawPath(&edge, &outline);
-  }
-  const TextureBrush poured(&layer);
-  graphics.FillPath(&poured, &outline);
-}
-
 // Returns the space left for the content. A letter or symbol is as big without a box as in a
 // filled one.
 RectF draw_box(Graphics &graphics, const IconRequest &request) {
   const REAL size = static_cast<REAL>(request.size);
-  if (const auto key = key_of(request)) {
+  if (const auto key = key_of(request.style, request.size)) {
     draw_key(graphics, *key, request.size);
     const REAL padding = size * 0.16f;
     return RectF(padding, padding / 2, size - 2 * padding, size - key->lip - padding);
@@ -124,7 +56,7 @@ RectF draw_box(Graphics &graphics, const IconRequest &request) {
     graphics.FillPath(&brush, &path);
   }
   if (line > 0) {
-    const Pen pen(text_color(request), line);
+    const Pen pen(ink_of(request), line);
     graphics.DrawPath(&pen, &path);
   }
   const REAL padding = line / 2 + size * 0.13f;
@@ -152,7 +84,7 @@ std::wstring draw_glyphs(Graphics &graphics, const IconRequest &request, const G
   place.Scale(scale, scale);
   place.Translate(-bounds.X, -bounds.Y);
   path.Transform(&place);
-  const SolidBrush brush(text_color(request));
+  const SolidBrush brush(ink_of(request));
   if (!cuts_out(request.style)) {
     graphics.FillPath(&brush, &path);
     return {};
@@ -166,13 +98,13 @@ std::wstring draw_glyphs(Graphics &graphics, const IconRequest &request, const G
 }
 
 std::wstring draw_text(Graphics &graphics, const IconRequest &request) {
-  if (const auto key = key_of(request); key && key->letter_points > 0) {
+  if (const auto key = key_of(request.style, request.size); key && key->letter_points > 0) {
     draw_key(graphics, *key, request.size);
     PointF letter[12];
     for (uint32_t i = 0; i < key->letter_points; ++i) {
       letter[i] = PointF(key->letter[i * 2], key->letter[i * 2 + 1]);
     }
-    const SolidBrush ink(text_color(request));
+    const SolidBrush ink(ink_of(request));
     graphics.FillPolygon(&ink, letter, static_cast<INT>(key->letter_points));
     return {};
   }
@@ -205,7 +137,7 @@ void draw_picture(Graphics &graphics, const IconRequest &request, Image &image,
                   const RectF &target) {
   ImageAttributes attributes;
   if (!request.style.foreground.empty()) {
-    const Color tint = text_color(request);
+    const Color tint = ink_of(request);
     ColorMatrix fill{};
     fill.m[3][3] = fill.m[4][4] = 1;
     fill.m[4][0] = tint.GetR() / 255.0f;
@@ -226,10 +158,13 @@ void draw_cut_out(Graphics &graphics, const IconRequest &request, Image &image,
   {
     Graphics on(&badge), in(&hole);
     on.SetSmoothingMode(SmoothingModeAntiAlias);
+    // As on the canvas this goes to, or the two are half a pixel apart.
+    on.SetPixelOffsetMode(PixelOffsetModeHalf);
+    in.SetPixelOffsetMode(PixelOffsetModeHalf);
     in.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     GraphicsPath path;
     add_rounded_box(path, RectF(0, 0, static_cast<REAL>(size), static_cast<REAL>(size)));
-    const SolidBrush brush(text_color(request));
+    const SolidBrush brush(ink_of(request));
     on.FillPath(&brush, &path);
     in.DrawImage(&image, target);
   }
