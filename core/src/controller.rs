@@ -331,7 +331,7 @@ impl Controller {
     }
 
     pub fn import_macros(&mut self, content: &str) -> usize {
-        let found = crate::macros::parse_file(content);
+        let found = crate::macro_file::parse_file(content);
         let count = found.len();
         let mut next = self.settings.clone();
         next.macros.extend(found);

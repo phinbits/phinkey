@@ -14,7 +14,7 @@ class MacroFile {
   enum class Load { Unchanged, Loaded, Merged, Blank, BadLine };
   struct Result {
     Load load = Load::Unchanged;
-    uint32_t line = 0;  // of a BadLine
+    MacroError error;  // of a BadLine
   };
 
   explicit MacroFile(std::string header) : header_(std::move(header)) {}
@@ -25,8 +25,9 @@ class MacroFile {
   Result load(Core &core, const std::string &content);
   // Lets the next load refuse the same content again.
   void retry() { refused_.reset(); }
-  // What to write to the file, which holds content or isn't there. Nothing when the table hasn't
-  // changed since, or the file holds an edit that isn't in the table.
+  // What to write to the file, which holds content or isn't there: the user's comments and order
+  // stay. Nothing when the table hasn't changed since, or the file holds an edit that isn't in the
+  // table.
   std::optional<std::string> next(const Core &core, const std::optional<std::string> &content) const;
   void wrote(const std::string &content);
 
@@ -36,5 +37,8 @@ class MacroFile {
   std::string table_;                // the text of a table with just that content
   std::optional<std::string> refused_;
 };
+
+// What to tell the user about a BadLine.
+std::wstring refusal(const MacroError &error);
 
 }  // namespace vkey

@@ -1,9 +1,9 @@
 //! The C interface declared in `include/vkey.h`. Handles are not thread-safe: the shell locks.
 
 use crate::controller::{Controller, Key, Outcome};
-use crate::macros;
 use crate::settings::{self, Output};
 use crate::update;
+use crate::{macro_file, macros};
 use serde_json::{Value, json};
 use std::ffi::{CStr, CString, c_char};
 use std::path::{Path, PathBuf};
@@ -206,46 +206,96 @@ pub extern "C" fn vk_opened(handle: &Handle) -> u32 {
     handle.controller.opened() as u32
 }
 
-/// The macro table as a file to edit by hand, under `header` as comments.
+/// The macro table as a file to edit by hand. `old`, what the file holds, keeps its comments and
+/// order; without any, `header` goes on top.
 ///
 /// # Safety
-/// See `text`.
+/// `old` must point to `len` bytes. See `text` for the rest.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vk_macros_text(handle: &Handle, header: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn vk_macros_text(
+    handle: &Handle,
+    header: *const c_char,
+    old: *const u8,
+    len: usize,
+) -> *mut c_char {
     let header = unsafe { text(header) }.unwrap_or_default();
-    give(macros::to_text(
+    let old = unsafe { std::slice::from_raw_parts(old, len) };
+    give(macro_file::to_text(
         &handle.controller.settings().macros,
         header,
+        std::str::from_utf8(old).unwrap_or_default(),
     ))
+}
+
+/// Why `vk_load_macros` failed: one of the `VK_MACROS_` numbers, and where.
+#[repr(C)]
+pub struct VkMacroError {
+    pub problem: u32,
+    pub line: u32,
+    /// Of `VK_MACROS_TWICE`: the line that had the name first, and the name, to be freed.
+    pub first_line: u32,
+    pub name: *mut c_char,
+}
+
+impl From<macro_file::BadLine> for VkMacroError {
+    fn from(bad: macro_file::BadLine) -> Self {
+        use macro_file::Problem;
+        let (problem, first_line, name) = match bad.problem {
+            Problem::Blank => (1, 0, None),
+            Problem::NotUtf8 => (2, 0, None),
+            Problem::NoEquals => (3, 0, None),
+            Problem::NoName => (4, 0, None),
+            Problem::NoText => (5, 0, None),
+            Problem::Space => (6, 0, None),
+            Problem::Twice { name, first } => (7, first, Some(name)),
+        };
+        VkMacroError {
+            problem,
+            line: bad.line,
+            first_line,
+            name: name.map_or(std::ptr::null_mut(), give),
+        }
+    }
 }
 
 /// Replaces the macro table with what such a file holds, or adds that to it with `keep`.
 ///
 /// # Safety
-/// `content` must point to `len` bytes, and `bad_line` must be writable.
+/// `content` must point to `len` bytes, and `error` must be writable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn vk_load_macros(
     handle: &mut Handle,
     content: *const u8,
     len: usize,
     keep: bool,
-    bad_line: *mut u32,
+    error: *mut VkMacroError,
 ) -> bool {
     let content = unsafe { std::slice::from_raw_parts(content, len) };
-    let loaded = macros::from_text(content).and_then(|file| {
+    let loaded = macro_file::from_text(content).and_then(|file| {
         let mut table = if keep {
             handle.controller.settings().macros.clone()
         } else {
             macros::Table::new()
         };
         table.extend(file);
+        // A table of texts is always taken.
         handle
             .controller
             .set(&["macros"], json!(table))
-            .map_err(|_| 0)
+            .map_err(|_| macro_file::BadLine {
+                line: 0,
+                problem: macro_file::Problem::Blank,
+            })
     });
-    unsafe { *bad_line = loaded.err().unwrap_or(0) };
-    loaded.is_ok()
+    let taken = loaded.is_ok();
+    let none = VkMacroError {
+        problem: 0,
+        line: 0,
+        first_line: 0,
+        name: std::ptr::null_mut(),
+    };
+    unsafe { error.write(loaded.err().map_or(none, VkMacroError::from)) };
+    taken
 }
 
 /// # Safety

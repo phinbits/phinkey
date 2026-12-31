@@ -10,6 +10,10 @@
 
 using namespace vkey;
 
+namespace vkey {
+std::string narrow(std::wstring_view text);  // in widen_fake.cpp
+}
+
 namespace {
 
 const MenuItem *find(const std::vector<MenuItem> &items, std::wstring_view text) {
@@ -164,12 +168,15 @@ void the_macro_file_keeps_edits_that_are_not_loaded() {
   CHECK(!file.next(core, edited));  // the user's comments and order stay
 
   const MacroFile::Result bad = file.load(core, "ko:a\nhalf");
-  CHECK(bad.load == MacroFile::Load::BadLine && bad.line == 2);
+  CHECK(bad.load == MacroFile::Load::BadLine && bad.error.line == 2);
+  CHECK(refusal(bad.error).find(L"Dòng 2 ") != std::wstring::npos);
   CHECK(file.load(core, "ko:a\nhalf").load == MacroFile::Load::Unchanged);
   file.retry();
   CHECK(file.load(core, "ko:a\nhalf").load == MacroFile::Load::BadLine);
   CHECK(!file.next(core, "ko:a\nhalf"));
   CHECK(file.load(core, "").load == MacroFile::Load::Blank);
+  const std::wstring twice = refusal(file.load(core, "k:1\n\nk:2\n").error);
+  CHECK(twice.find(L"“k” có ở cả dòng 1 và 3 ") != std::wstring::npos);
   CHECK(core.get(json_path({"macros"})) == "{\"ko\":\"không\"}");
 
   // Changed somewhere else, as by an import: the file is written again.
@@ -179,7 +186,68 @@ void the_macro_file_keeps_edits_that_are_not_loaded() {
   // Until it is, an edit doesn't undo that change.
   CHECK(file.load(core, "ko:khong\n").load == MacroFile::Load::Merged);
   CHECK(core.get(json_path({"macros"})) == "{\"k\":\"v\",\"ko\":\"khong\"}");
-  CHECK(file.next(core, "ko:khong\n").has_value());
+  CHECK(file.next(core, "ko:khong\n") == "\xEF\xBB\xBFko:khong\nk = v\r\n");
+}
+
+// The core's numbers and the messages are in step.
+void each_mistake_gets_its_own_message() {
+  TempSettings settings;
+  std::string problem;
+  Core core(settings.path, problem);
+  const auto at = [](const wchar_t *message) { return fill(message, L"2"); };
+  const std::pair<const char *, std::wstring> mistakes[] = {
+      {"a = b\n\xff", at(S_MACRO_NOT_UTF8)},
+      {"a = b\nhalf", at(S_MACRO_NO_EQUALS)},
+      {"a = b\n= c", at(S_MACRO_NO_NAME)},
+      {"a = b\nc =", at(S_MACRO_NO_TEXT)},
+      {"a = b\nc d = e", at(S_MACRO_SPACE)},
+      {"a = b\na = c", vkey::fill(S_MACRO_TWICE, L"a", fill(S_MACRO_BOTH_LINES, L"1", L"2"))},
+  };
+  for (const auto &[content, message] : mistakes) {
+    const MacroFile::Result result = MacroFile("header").load(core, content);
+    CHECK(result.load == MacroFile::Load::BadLine && refusal(result.error) == message);
+  }
+  CHECK(MacroFile("header").load(core, "\n").load == MacroFile::Load::Blank);
+}
+
+void the_macro_file_keeps_what_the_user_wrote() {
+  TempSettings settings;
+  std::string problem;
+  Core core(settings.path, problem);
+  MacroFile file("header");
+  const std::string edited = "# mine\r\n  b : 2\r\na:1";
+  CHECK(file.load(core, edited).load == MacroFile::Load::Loaded);
+  CHECK(!file.next(core, edited));
+  CHECK(core.set(json_path({"macros", "c"}), "\"3\"").empty());
+  const std::string written = *file.next(core, edited);
+  CHECK(written == "\xEF\xBB\xBF# mine\r\n  b : 2\r\na:1\r\nc = 3\r\n");
+  file.wrote(written);
+  CHECK(!file.next(core, written));
+  CHECK(file.load(core, written).load == MacroFile::Load::Unchanged);
+  CHECK(core.set(json_path({"macros", "a"}), "null").empty());
+  CHECK(file.next(core, written) == "\xEF\xBB\xBF# mine\r\n  b : 2\r\nc = 3\r\n");
+}
+
+// With its "#" deleted, or "# ", a sample of the real header is a macro.
+void the_samples_of_the_header_work() {
+  TempSettings settings;
+  std::string problem;
+  Core core(settings.path, problem);
+  const std::string fresh = *MacroFile(narrow(S_MACRO_FILE_HEADER)).next(core, std::nullopt);
+  for (const size_t deleted : {1, 2}) {
+    std::string content = fresh;
+    for (const char *name : {"vn =", "sdt =", ":smile: =", "kt ="}) {
+      const size_t at = content.find(std::string("# ") + name);
+      CHECK(at != std::string::npos);
+      if (at != std::string::npos) content.erase(at, deleted);
+    }
+    MacroError error;
+    CHECK(core.load_macros(content, false, error));
+    CHECK(core.get(json_path({"macros", "vn"})) == "\"Việt Nam\"");
+    CHECK(core.get(json_path({"macros", "sdt"})) == "\"0900 000 000\"");
+    CHECK(core.get(json_path({"macros", ":smile:"})) == "\"🙂\"");
+    CHECK(core.get(json_path({"macros", "kt"})) == "\"Kính thư,\\nNguyễn Văn A\"");
+  }
 }
 
 void the_macro_file_is_taken_up_again_after_a_restart() {
@@ -187,8 +255,8 @@ void the_macro_file_is_taken_up_again_after_a_restart() {
   std::string problem;
   Core core(settings.path, problem);
   const std::string taken = "a:1\nb:2\n";
-  uint32_t line = 0;
-  CHECK(core.load_macros(taken, false, line));
+  MacroError error;
+  CHECK(core.load_macros(taken, false, error));
   const auto restarted = [&] {
     MacroFile file("header");
     file.resume(taken);
@@ -225,4 +293,7 @@ void menu_tests() {
   shortcuts_show_their_keys_and_avoid_each_other();
   the_macro_file_keeps_edits_that_are_not_loaded();
   the_macro_file_is_taken_up_again_after_a_restart();
+  each_mistake_gets_its_own_message();
+  the_macro_file_keeps_what_the_user_wrote();
+  the_samples_of_the_header_work();
 }

@@ -1,5 +1,8 @@
 #include "macro_file.h"
 
+#include "strings.h"
+#include "wide_text.h"
+
 namespace vkey {
 namespace {
 
@@ -18,9 +21,9 @@ bool is_blank(std::string_view content) {
 
 void MacroFile::resume(const std::string &content) {
   Scratch file;
-  uint32_t line = 0;
+  MacroError error;
   // Content that can't be read counts as an empty table, so that nothing is replaced for it.
-  file.core.load_macros(content, false, line);
+  file.core.load_macros(content, false, error);
   seen_ = content;
   table_ = file.core.macros_text(header_);
 }
@@ -30,30 +33,50 @@ MacroFile::Result MacroFile::load(Core &core, const std::string &content) {
   if (content == seen_) refused_.reset();
   if (content == seen_ || content == refused_) return {};
   Scratch file;
-  uint32_t line = 0;
-  if (!file.core.load_macros(content, false, line)) {
+  MacroError error;
+  if (!file.core.load_macros(content, false, error)) {
     refused_ = content;
-    return {line ? Load::BadLine : Load::Blank, line};
+    return {error.line ? Load::BadLine : Load::Blank, error};
   }
   const bool changed_too = core.macros_text(header_) != table_;
-  core.load_macros(content, changed_too, line);
+  core.load_macros(content, changed_too, error);
   refused_.reset();
   seen_ = content;
   table_ = file.core.macros_text(header_);
-  return {core.macros_text(header_) == table_ ? Load::Loaded : Load::Merged};
+  return {core.macros_text(header_) == table_ ? Load::Loaded : Load::Merged, {}};
 }
 
 std::optional<std::string> MacroFile::next(const Core &core,
                                            const std::optional<std::string> &content) const {
   std::string text = core.macros_text(header_);
-  const bool holds_text = content && !is_blank(*content);
-  if (holds_text && (content != seen_ || text == table_)) return std::nullopt;
-  return text;
+  if (!content || is_blank(*content)) return text;
+  if (content != seen_ || text == table_) return std::nullopt;
+  return core.macros_text(header_, *content);
 }
 
 void MacroFile::wrote(const std::string &content) {
   refused_.reset();
-  seen_ = table_ = content;
+  // The text of its table: it may hold more, such as the user's comments.
+  resume(content);
+}
+
+std::wstring refusal(const MacroError &error) {
+  const std::wstring line = std::to_wstring(error.line);
+  switch (error.problem) {
+    case VK_MACROS_NOT_UTF8:
+      return fill(S_MACRO_NOT_UTF8, line);
+    case VK_MACROS_NO_EQUALS:
+      return fill(S_MACRO_NO_EQUALS, line);
+    case VK_MACROS_NO_NAME:
+      return fill(S_MACRO_NO_NAME, line);
+    case VK_MACROS_NO_TEXT:
+      return fill(S_MACRO_NO_TEXT, line);
+    case VK_MACROS_SPACE:
+      return fill(S_MACRO_SPACE, line);
+    default:
+      return fill(S_MACRO_TWICE, widen(error.name),
+                  fill(S_MACRO_BOTH_LINES, std::to_wstring(error.first_line), line));
+  }
 }
 
 }  // namespace vkey

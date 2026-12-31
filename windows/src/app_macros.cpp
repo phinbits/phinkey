@@ -121,7 +121,7 @@ void App::take_macros(const std::string &content) {
     case MacroFile::Load::Blank:
       return tray_->notify(S_MACRO_BLANK);
     case MacroFile::Load::BadLine:
-      return tray_->notify(fill(S_MACRO_BAD_LINE, std::to_wstring(result.line)));
+      return tray_->notify(refusal(result.error));
   }
 }
 

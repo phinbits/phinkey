@@ -89,11 +89,30 @@
 #define S_DIALOG_FAILED W("Không mở được hộp chọn tệp: %1")
 
 // The macro table as a file
-#define S_MACRO_FILE_HEADER W("Bảng gõ tắt của " APP_NAME ". Mỗi dòng một mục, dạng  viết tắt:nội dung\nLưu tệp là " APP_NAME " dùng ngay. Xoá dòng nào thì mục đó mất.\nViết \\n để xuống dòng, \\\\ cho dấu \\, \\: cho dấu : trong từ viết tắt.\nDòng bắt đầu bằng # là chú thích và không được giữ khi " APP_NAME " ghi lại tệp.")
+#define S_MACRO_FILE_HEADER W( \
+    "BẢNG GÕ TẮT CỦA PHINKEY\n" \
+    "\n" \
+    "Mỗi dòng là một từ gõ tắt:  từ viết tắt = nội dung\n" \
+    "Sửa xong, lưu tệp (Ctrl+S) là dùng được ngay.\n" \
+    "\n" \
+    "Vài ví dụ. Xoá dấu # ở đầu dòng để dùng:\n" \
+    "vn = Việt Nam\n" \
+    "sdt = 0900 000 000\n" \
+    ":smile: = 🙂\n" \
+    "kt = Kính thư,\\nNguyễn Văn A\n" \
+    "\n" \
+    "Muốn xuống dòng trong nội dung, viết \\n như ví dụ cuối.\n" \
+    "Dòng có dấu # ở đầu thì " APP_NAME " bỏ qua. Thêm # vào đầu dòng để tạm tắt một từ hoặc để ghi chú.")
 #define S_MACRO_FILE_FAILED W("Không mở được tệp gõ tắt: %1")
 #define S_MACRO_WATCH_ENDED W(APP_NAME " không theo dõi được tệp gõ tắt nữa: %1 Hãy mở lại bảng gõ tắt để dùng những gì vừa lưu.")
 #define S_MACRO_MERGED W("Bảng gõ tắt cũng đã đổi ở nơi khác, nên " APP_NAME " giữ lại mục của cả hai bên. Hãy mở lại bảng gõ tắt để xem đủ.")
-#define S_MACRO_BAD_LINE W("Dòng %1 của tệp gõ tắt bị sai hoặc trùng từ viết tắt, nên " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_NOT_UTF8 W("Dòng %1 của tệp gõ tắt có chữ không đọc được. Hãy lưu tệp lại dạng UTF-8. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_NO_EQUALS W("Dòng %1 của tệp gõ tắt thiếu dấu =. Hãy viết như vn = Việt Nam (xuống dòng thì viết \\n), hoặc thêm # ở đầu dòng. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_NO_NAME W("Dòng %1 của tệp gõ tắt thiếu từ viết tắt trước dấu =. Hãy viết thêm, hoặc thêm # ở đầu dòng. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_NO_TEXT W("Dòng %1 của tệp gõ tắt chưa có nội dung sau dấu =. Hãy viết thêm, hoặc thêm # ở đầu dòng. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_SPACE W("Dòng %1 của tệp gõ tắt có dấu cách trong từ viết tắt. Hãy viết liền, như vn = Việt Nam, hoặc thêm # ở đầu dòng. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_TWICE W("Từ viết tắt “%1” có ở cả dòng %2 của tệp gõ tắt. Hãy đổi hoặc xoá một dòng. " APP_NAME " vẫn dùng bảng cũ.")
+#define S_MACRO_BOTH_LINES W("%1 và %2")
 #define S_MACRO_BLANK W("Tệp gõ tắt trống nên " APP_NAME " vẫn dùng bảng cũ. Muốn xoá hết, hãy chừa lại các dòng chú thích.")
 
 // App rules

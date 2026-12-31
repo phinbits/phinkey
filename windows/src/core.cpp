@@ -120,15 +120,20 @@ uint32_t Core::import_macros(const std::string &content) {
   return vk_import_macros(handle_.get(), content.c_str());
 }
 
-std::string Core::macros_text(const std::string &header) const {
+std::string Core::macros_text(const std::string &header, std::string_view old) const {
   std::lock_guard lock(mutex_);
-  return take(vk_macros_text(handle_.get(), header.c_str()));
+  return take(vk_macros_text(handle_.get(), header.c_str(),
+                             reinterpret_cast<const uint8_t *>(old.data()), old.size()));
 }
 
-bool Core::load_macros(std::string_view content, bool keep, uint32_t &bad_line) {
+bool Core::load_macros(std::string_view content, bool keep, MacroError &error) {
   std::lock_guard lock(mutex_);
-  return vk_load_macros(handle_.get(), reinterpret_cast<const uint8_t *>(content.data()),
-                        content.size(), keep, &bad_line);
+  vk_macro_error found{};
+  const bool loaded =
+      vk_load_macros(handle_.get(), reinterpret_cast<const uint8_t *>(content.data()),
+                     content.size(), keep, &found);
+  error = {found.problem, found.line, found.first_line, found.name ? take(found.name) : ""};
+  return loaded;
 }
 
 }  // namespace vkey

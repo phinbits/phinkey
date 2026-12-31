@@ -95,17 +95,33 @@ bool vk_key_sign_of(const char *background, float size, const char *letter, vk_k
 #define VK_PICTURE_MAX 300000
 size_t vk_picture_png(const char *value, uint8_t *out);
 
-// Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
+// Reads the text of a macro file of PhinKey, EVKey or UniKey. Returns how many macros it held.
 uint32_t vk_import_macros(vk_handle *handle, const char *content);
 
-// The macro table as a file to edit by hand: UTF-8 with a BOM, one name:text per line, \n and \\ for
-// line breaks and backslashes, under header as # comments.
-char *vk_macros_text(const vk_handle *handle, const char *header);
+// The macro table as a file to edit by hand: UTF-8 with a BOM and one name = text per line. old is what
+// the file holds, len 0 for none: its comments, order and unchanged lines stay. A new file gets header
+// as # comments on top.
+char *vk_macros_text(const vk_handle *handle, const char *header, const uint8_t *old, size_t len);
+
+// Why a file is refused.
+#define VK_MACROS_BLANK 1  // nothing in it, which may be half saved
+#define VK_MACROS_NOT_UTF8 2
+#define VK_MACROS_NO_EQUALS 3
+#define VK_MACROS_NO_NAME 4
+#define VK_MACROS_NO_TEXT 5
+#define VK_MACROS_SPACE 6  // a space in the name
+#define VK_MACROS_TWICE 7
+typedef struct {
+  uint32_t problem;  // VK_MACROS_*, 0 for none
+  uint32_t line;     // 0 for a blank file
+  uint32_t first_line;  // of VK_MACROS_TWICE: the line that had the name first
+  char *name;           // of VK_MACROS_TWICE, to be freed as other strings, else NULL
+} vk_macro_error;
+
 // Replaces the table with what such a file holds, or adds that to it with keep, where the file wins
-// for a name in both. When it can't, the table stays and *bad_line is
-// the number of the first bad line, or 0 for a file with nothing in it.
+// for a name in both. When it can't, the table stays and *error says why.
 bool vk_load_macros(vk_handle *handle, const uint8_t *content, size_t len, bool keep,
-                    uint32_t *bad_line);
+                    vk_macro_error *error);
 
 // Saving takes two steps so that no key waits for the disk: take the text under the lock, then
 // write it without the lock. vk_take_unsaved returns NULL when nothing changed since the last call.

@@ -33,6 +33,14 @@ std::string json_path(std::initializer_list<std::string_view> keys);
 // Takes a string the core returned.
 std::string take(char *text);
 
+// Why a macro file is refused, as vk_macro_error says it.
+struct MacroError {
+  uint32_t problem = 0;
+  uint32_t line = 0;
+  uint32_t first_line = 0;
+  std::string name;
+};
+
 class Core {
  public:
   // problem says why an unreadable settings file was put aside; it is empty when all is well.
@@ -63,11 +71,11 @@ class Core {
 
   uint32_t import_macros(const std::string &content);
 
-  // The macro table as a file to edit by hand.
-  std::string macros_text(const std::string &header) const;
+  // The macro table as a file to edit by hand, keeping what else the old content holds.
+  std::string macros_text(const std::string &header, std::string_view old = "") const;
   // Replaces the table with such a file's content, or adds that to it with keep. When it can't,
-  // bad_line is the first bad line, or 0 for a file with nothing in it.
-  bool load_macros(std::string_view content, bool keep, uint32_t &bad_line);
+  // error says why.
+  bool load_macros(std::string_view content, bool keep, MacroError &error);
 
  private:
   struct Close {

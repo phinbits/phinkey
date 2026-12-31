@@ -84,7 +84,7 @@ fn list(state: &State, look: &Look) -> El {
     if rows.is_empty() {
         let is_new = macros.as_object().is_none_or(|macros| macros.is_empty());
         let reason = if is_new {
-            "Chưa có gõ tắt nào. Bấm Thêm, hoặc nhập tệp của EVKey hay UniKey."
+            "Chưa có gõ tắt nào. Bấm Thêm, hoặc nhập tệp của EVKey, UniKey hay PhinKey."
         } else {
             "Không tìm thấy."
         };
@@ -278,7 +278,7 @@ pub fn cancel(state: &mut State) -> bool {
 
 fn pick_file(_: &mut State, tx: &mut Tx) {
     let options = FileDialogOptions::new()
-        .message("Chọn tệp gõ tắt của EVKey hoặc UniKey")
+        .message("Chọn tệp gõ tắt của EVKey, UniKey hoặc PhinKey")
         .filter("Tệp gõ tắt", &["txt"])
         .filter("Mọi tệp", &["*"]);
     tx.open_file(options, |state: &mut State, answer, _| {
@@ -287,7 +287,7 @@ fn pick_file(_: &mut State, tx: &mut Tx) {
         };
         let count = files::read_text(&path).and_then(|text| state.import_macros(&text));
         match count {
-            Ok(0) => state.fail("Không tìm thấy gõ tắt nào trong tệp này. Hãy chọn tệp gõ tắt do EVKey hoặc UniKey lưu."),
+            Ok(0) => state.fail("Không tìm thấy gõ tắt nào trong tệp này. Hãy chọn tệp gõ tắt do EVKey, UniKey hoặc PhinKey lưu."),
             Ok(count) => state.tell(format!("Đã nhập {count} gõ tắt.")),
             Err(problem) => state.fail(problem),
         }
