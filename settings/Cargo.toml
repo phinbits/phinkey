@@ -44,3 +44,7 @@ opt-level = 3
 # Drawing a picked picture is all arithmetic.
 [profile.release.package.tiny-skia]
 opt-level = 3
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3

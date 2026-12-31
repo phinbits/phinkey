@@ -167,9 +167,14 @@ impl State {
                 self.has_log,
                 self.can_update,
             );
+        let has_new_icon = read.settings["icon"] != self.settings["icon"];
         (self.settings, self.problem) = (read.settings, read.problem);
         (self.is_trusted, self.has_log) = (read.is_trusted, read.has_log);
         self.can_update = read.can_update;
+        // From a tile, the menu or an import.
+        if has_new_icon {
+            icon_editor::fill(self);
+        }
         changed
     }
 

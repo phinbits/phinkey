@@ -1,16 +1,16 @@
 //! The icon the user makes, one for each language: what is typed, picked and saved. Every change shows on
 //! the bar at once. `icon_view.rs` draws it.
 
-use std::path::Path;
+use std::path::PathBuf;
 
-use rune::{FileDialogOptions, Pixels, PopupItem, PopupMenu, TextEdit, Tx};
+use rune::{AppHandle, FileDialogOptions, Pixels, PopupItem, PopupMenu, TextEdit, Tx};
 use serde_json::{Value, json};
 use vkey_core::key_sign;
 
 use crate::agent;
 use crate::icons::AUTOMATIC;
 use crate::look::paint;
-use crate::own_picture;
+use crate::own_picture::{self, OwnPicture};
 use crate::picture;
 use crate::platform::Platform;
 use crate::state::State;
@@ -53,6 +53,10 @@ pub struct IconEditor {
     pub value: TextEdit,
     pub foreground: TextEdit,
     pub background: TextEdit,
+    pub has_picture: bool,
+    pub is_reading: bool,
+    /// Where a picture that was read on another thread comes back to. None in tests and pictures.
+    pub window: Option<AppHandle<State>>,
     /// The icons as they were when last drawn, and on a dark and a light bar both of them.
     drawn: Value,
     pub previews: [Vec<Pixels>; 2],
@@ -144,8 +148,10 @@ pub fn toggle(state: &mut State) {
     fill(state);
 }
 
-/// Puts what is saved into the fields.
+/// Puts what is saved into the fields. Whatever changes the icon calls this, so that no field is left
+/// with a text to be saved over the change.
 pub fn fill(state: &mut State) {
+    state.icon.has_picture = vkey_core::picture::png(part(style(state), "value")).is_some();
     let style = style(state);
     let text = |name| TextEdit::new(part(style, name));
     // A picture is far too long to be a text field.
@@ -240,23 +246,42 @@ pub fn pick_image(tx: &mut Tx) {
         FileDialogOptions::new().filter("Ảnh", &["png", "svg", "ico", "jpg", "jpeg", "gif", "bmp"]);
     tx.open_file(options, |state: &mut State, answer, _| {
         if let Some(path) = state.picked(answer) {
-            use_picture(state, &path);
+            use_picture(state, path);
         }
     });
 }
 
-fn use_picture(state: &mut State, path: &Path) {
-    match own_picture::read(path) {
+/// Reading may take seconds, so the window goes on meanwhile.
+fn use_picture(state: &mut State, path: PathBuf) {
+    let picked_for = (state.icon.language, style(state).clone());
+    let Some(window) = state.icon.window.clone() else {
+        return keep_picture(state, picked_for, own_picture::read(&path));
+    };
+    state.icon.is_reading = true;
+    std::thread::spawn(move || {
+        let picture = own_picture::read(&path);
+        window.update(move |state, _| keep_picture(state, picked_for, picture));
+    });
+}
+
+fn keep_picture(
+    state: &mut State,
+    (language, before): (Language, Value),
+    picture: Result<OwnPicture, String>,
+) {
+    state.icon.is_reading = false;
+    // The user has chosen something else for this icon meanwhile.
+    if state.get("icon")[language.name()] != before {
+        return;
+    }
+    match picture {
         Ok(picture) => {
             let foreground = if picture.is_one_colour { AUTOMATIC } else { "" };
-            change(
-                state,
-                &[
-                    ("kind", json!("image")),
-                    ("value", json!(picture.value)),
-                    ("foreground", json!(foreground)),
-                ],
-            );
+            let mut next = before;
+            next["kind"] = json!("image");
+            next["value"] = json!(picture.value);
+            next["foreground"] = json!(foreground);
+            state.change(&["icon", language.name()], next);
         }
         Err(problem) => state.fail(problem),
     }

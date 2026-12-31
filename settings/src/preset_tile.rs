@@ -63,18 +63,17 @@ fn icon(icon: Icon, bare_size: f32, look: &Look) -> El {
     };
     let shape = row().h(18.0).min_w(20.0).px(4.0).center().radius(4.0);
     if let Some(key) = key_sign(icon.background, 16.0, icon.value) {
-        let paint = |rgb| Color::srgb(rgb);
         let face = row()
             .w(18.0)
             .h(16.0)
             .center()
             .radius(4.0)
-            .fill(paint(key.face_bottom))
-            .child(letters(paint(key.ink), BOXED_SIZE));
+            .fill(Color::srgb(key.face_bottom))
+            .child(letters(Color::srgb(key.ink), BOXED_SIZE));
         return col()
             .size(18.0, 18.0)
             .radius(4.0)
-            .fill(paint(key.side))
+            .fill(Color::srgb(key.side))
             .child(face);
     }
     match icon.background {

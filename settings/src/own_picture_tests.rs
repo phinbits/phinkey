@@ -1,7 +1,8 @@
 use std::fs;
+use std::io::Cursor;
 use std::path::PathBuf;
 
-use image::{ImageFormat, Rgba, RgbaImage};
+use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use vkey_core::picture;
 
 use super::*;
@@ -93,6 +94,17 @@ fn text_in_an_svg_is_written() {
     let folder = Folder::new("text");
     let text = svg("20 10", r#"<text x="1" y="9" font-size="10">VN</text>"#);
     assert!(folder.read("a.svg", &text).is_ok());
+}
+
+#[test]
+fn an_answer_that_is_no_picture_of_ours_is_not_taken() {
+    let mut png = Cursor::new(Vec::new());
+    RgbaImage::new(513, 128)
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    for bad in [png.into_inner(), b"why".to_vec(), Vec::new()] {
+        assert!(checked(&bad).is_err());
+    }
 }
 
 #[test]

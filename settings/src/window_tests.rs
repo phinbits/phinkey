@@ -211,6 +211,36 @@ fn a_picked_picture_is_kept_in_the_settings() {
 }
 
 #[test]
+fn a_ready_made_icon_is_not_overwritten_by_the_open_editor() {
+    for (kind, tile, value) in [("image", "Phím", "V"), ("text", "Viền", "VN")] {
+        let mut window = Window::open(Tab::System);
+        window.click("button-Tuỳ chỉnh…");
+        window.click(kind);
+        window.click(tile);
+        window.0.update(|state, _| state.show(Tab::Typing));
+        window.settle();
+        assert_eq!(saved("/icon/vietnamese/value"), value, "{tile}");
+        agent::set(&["icon"], &State::sample().all()["icon"]).unwrap();
+    }
+}
+
+#[test]
+fn an_icon_that_changes_elsewhere_fills_the_open_editor() {
+    let mut window = Window::open(Tab::System);
+    window.click("button-Tuỳ chỉnh…");
+    // As the menu or an import does.
+    let mut next = saved("/icon/vietnamese");
+    next["value"] = json!("VI");
+    agent::set(&["icon", "vietnamese"], &next).unwrap();
+    window.0.update(|state, _| {
+        state.follow(agent::read());
+        assert_eq!(state.icon.value.text, "VI");
+        state.show(Tab::Typing);
+    });
+    assert_eq!(saved("/icon/vietnamese/value"), "VI");
+}
+
+#[test]
 fn the_key_sign_is_chosen_and_keeps_its_key_when_a_letter_changes() {
     let mut window = Window::open(Tab::System);
     window.click("Khối");

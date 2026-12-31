@@ -16,10 +16,13 @@ mod icons;
 mod look;
 mod macro_list;
 mod macros;
+mod memory_limit;
 mod own_picture;
 mod page;
 mod parts;
 mod picture;
+mod picture_child;
+mod picture_drawing;
 mod platform;
 mod preset_tile;
 mod shortcut;
@@ -60,6 +63,9 @@ pub extern "C" fn phinkey_settings_run() {
 }
 
 pub fn run() {
+    if let Some(code) = picture_child::serve() {
+        std::process::exit(code);
+    }
     #[cfg(windows)]
     rune::set_app_icon_resource(APP_ICON);
     let app = App::new(spec());
@@ -162,6 +168,9 @@ fn follow(handle: AppHandle<State>) {
     if rune::is_headless() {
         return;
     }
+    // For what takes too long to do on the window's thread.
+    let window = handle.clone();
+    handle.update(move |state, _| state.icon.window = Some(window));
     std::thread::spawn(move || {
         loop {
             let read = agent::read();

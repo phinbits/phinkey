@@ -2,7 +2,6 @@
 
 use rune::{Color, El, Tx, el, row, spacer, text};
 use serde_json::json;
-use vkey_core::picture;
 
 use crate::controls::{CONTROL, button, segments, small_button, text_field};
 use crate::icon_editor::{
@@ -128,7 +127,10 @@ fn content(state: &State, look: &Look) -> El {
     let field = |hint: &str| typed(Part::Value, "Nội dung", hint, state, look);
     let (name, help, control) = match part(style, "kind") {
         "image" => {
-            let status = if picture::png(part(style, "value")).is_some() {
+            let is_reading = state.icon.is_reading;
+            let status = if is_reading {
+                "Đang đọc ảnh…"
+            } else if state.icon.has_picture {
                 "Đang dùng ảnh bạn chọn."
             } else {
                 "Chưa có ảnh."
@@ -136,6 +138,7 @@ fn content(state: &State, look: &Look) -> El {
             let status = text(status).font(body()).color(look.quiet);
             let pick = button("Chọn ảnh…", false, look)
                 .on_press(|_: &mut State, tx: &mut Tx| pick_image(tx));
+            let pick = dimmed(pick, is_reading);
             (
                 "Ảnh",
                 "PNG, SVG, JPG, GIF, BMP hoặc ICO.",
