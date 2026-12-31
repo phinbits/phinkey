@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
-const PORT: &str = "dev.vkey.VKey.settings";
+const PORT: &str = "com.phinbits.phinkey.settings";
 const UTF8: u32 = 0x0800_0100;
 const SEND_SECONDS: f64 = 2.0;
 const REPLY_SECONDS: f64 = 5.0;

@@ -2,7 +2,7 @@ import AppKit
 
 /// Lets the settings window read and change what the agent owns, over a local message port.
 final class SettingsServer {
-    static let portName = "dev.vkey.VKey.settings"
+    static let portName = "com.phinbits.phinkey.settings"
 
     private let core: Core
     private let health: Health

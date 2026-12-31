@@ -1,7 +1,7 @@
 # The app's name and version, read by both builds. To rename the app, change the two names here and
 # in release/app.conf, and search for the old one: the updaters and the settings window spell it out.
-# The bundle ID, the settings folder and the names in the code stay "VKey", so that settings and
-# permissions survive a new name.
+# The settings folder and the names in the code stay "VKey", so that settings survive a new name.
+# The bundle ID stays com.phinbits.phinkey: macOS ties the permissions to it.
 app_name="PhinKey"  # shown in menus, windows and messages
 app_file="PhinKey"  # PhinKey.app, PhinKey.exe
 

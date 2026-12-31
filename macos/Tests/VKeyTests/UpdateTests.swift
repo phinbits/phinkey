@@ -4,7 +4,7 @@ import Testing
 
 @testable import VKey
 
-private let testID = "dev.vkey.UpdateTest"
+private let testID = "com.phinbits.UpdateTest"
 private let listURL = "\(Updater.releases)/latest/download/update.txt"
 
 private func run(_ program: String, _ arguments: String...) throws {
