@@ -25,11 +25,11 @@ struct Preset {
 // The same as the settings window offers on Windows: see settings/src/icons.rs.
 std::vector<Preset> icon_presets() {
   return {
+      {S_ICON_KEY, {"text", "V", "", "key-red", false}, {"text", "E", "", "key-blue", false}},
       {S_ICON_BLOCK, {"text", "V", "", kAutomaticColor, false}, {"text", "E", "", "", true}},
       {S_ICON_LETTER, {"text", "V", "", "", false}, {"text", "E", "", "", false}},
       {S_ICON_OUTLINE, {"text", "VN", "", "", true}, {"text", "EN", "", "", true}},
       {S_ICON_COLOR, {"text", "V", "#D32F2F", "", false}, {"text", "E", "#1976D2", "", false}},
-      {S_ICON_KEY, {"text", "V", "", "key-red", false}, {"text", "E", "", "key-blue", false}},
   };
 }
 

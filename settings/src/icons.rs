@@ -31,6 +31,11 @@ const fn icon(value: &'static str, background: &'static str, outline: bool) -> I
 
 const PRESETS: [Preset; 6] = [
     Preset {
+        name: "Phím",
+        vietnamese: icon("V", key_sign::RED, false),
+        english: icon("E", key_sign::BLUE, false),
+    },
+    Preset {
         name: "Khối",
         vietnamese: icon("V", AUTOMATIC, false),
         english: icon("E", "", true),
@@ -49,11 +54,6 @@ const PRESETS: [Preset; 6] = [
         name: "Màu",
         vietnamese: icon("V", "#D32F2F", false),
         english: icon("E", "#1976D2", false),
-    },
-    Preset {
-        name: "Phím",
-        vietnamese: icon("V", key_sign::RED, false),
-        english: icon("E", key_sign::BLUE, false),
     },
     Preset {
         name: "Cờ",

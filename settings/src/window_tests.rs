@@ -177,6 +177,8 @@ fn an_icon_is_made_step_by_step() {
 #[test]
 fn the_key_sign_is_chosen_and_keeps_its_key_when_a_letter_changes() {
     let mut window = Window::open(Tab::System);
+    window.click("Khối");
+    assert_eq!(saved("/icon/vietnamese/background"), "auto");
     window.click("Phím");
     assert_eq!(saved("/icon/vietnamese/background"), "key-red");
     assert_eq!(saved("/icon/english/background"), "key-blue");

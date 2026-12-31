@@ -30,7 +30,8 @@ fn a_chosen_key_sign_is_read_back_and_one_letter_can_be_changed() {
 }
 
 #[test]
-fn the_sign_everyone_starts_with_is_the_block() {
-    assert_eq!(Icon::default().vietnamese.background, "auto");
-    assert!(Icon::default().english.outline);
+fn everyone_starts_with_the_red_v_and_the_blue_e() {
+    let (vietnamese, english) = (Icon::default().vietnamese, Icon::default().english);
+    assert_eq!([vietnamese.value, vietnamese.background], ["V", "key-red"]);
+    assert_eq!([english.value, english.background], ["E", "key-blue"]);
 }

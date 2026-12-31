@@ -135,28 +135,13 @@ pub struct Icon {
 }
 
 impl Default for Icon {
-    /// The sign everyone starts with: `Icon::block()` or `Icon::keys()`.
+    /// The sign everyone starts with.
     fn default() -> Self {
-        Icon::block()
+        Icon::keys()
     }
 }
 
 impl Icon {
-    fn block() -> Self {
-        Icon {
-            vietnamese: IconStyle {
-                value: "V".into(),
-                background: "auto".into(),
-                ..IconStyle::default()
-            },
-            english: IconStyle {
-                value: "E".into(),
-                outline: true,
-                ..IconStyle::default()
-            },
-        }
-    }
-
     /// The red key with a V and the blue one with an E.
     pub fn keys() -> Self {
         let key = |value: &str, background: &str| IconStyle {
