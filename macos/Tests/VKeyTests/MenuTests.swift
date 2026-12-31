@@ -5,7 +5,7 @@ import Testing
 
 /// A core on a settings file of its own, never the user's.
 private final class TempCore {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vnkey-menu-\(UUID().uuidString)")
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("phinkey-menu-\(UUID().uuidString)")
     let core: Core
 
     init() {

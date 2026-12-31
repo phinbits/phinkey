@@ -1,4 +1,4 @@
-//! WM_COPYDATA to VNKey's hidden window, which answers the same way before the call returns.
+//! WM_COPYDATA to PhinKey's hidden window, which answers the same way before the call returns.
 
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
@@ -93,7 +93,7 @@ impl Drop for Mailbox {
 pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, String> {
     // Three lines: JSON never holds a line break of its own.
     let message = format!("{command}\n{}\n{value}", Value::from(path));
-    let mailbox = Mailbox::new().ok_or("Windows không tạo được cửa sổ để hỏi VNKey.")?;
+    let mailbox = Mailbox::new().ok_or("Windows không tạo được cửa sổ để hỏi PhinKey.")?;
     let copy = COPYDATASTRUCT {
         dwData: REQUEST,
         cbData: message.len() as u32,
@@ -105,7 +105,7 @@ pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, Strin
     unsafe {
         let agent = FindWindowW(class.as_ptr(), null());
         if agent.is_null() {
-            return Err("VNKey chưa chạy. Hãy mở lại VNKey.".into());
+            return Err("PhinKey chưa chạy. Hãy mở lại PhinKey.".into());
         }
         SendMessageTimeoutW(
             agent,
@@ -117,5 +117,5 @@ pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, Strin
             null_mut(),
         );
     }
-    ANSWER.take().ok_or_else(|| "VNKey không trả lời.".into())
+    ANSWER.take().ok_or_else(|| "PhinKey không trả lời.".into())
 }

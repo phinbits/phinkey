@@ -1,4 +1,4 @@
-//! Asks the running VNKey, which owns the settings.
+//! Asks the running PhinKey, which owns the settings.
 
 use serde_json::Value;
 
@@ -14,11 +14,11 @@ use fake as asked;
 #[cfg(not(test))]
 use port as asked;
 
-/// What VNKey holds now, and why it can't type, if it can't.
+/// What PhinKey holds now, and why it can't type, if it can't.
 pub struct Reading {
     pub settings: Value,
     pub problem: String,
-    /// Whether macOS lets VNKey type.
+    /// Whether macOS lets PhinKey type.
     pub is_trusted: bool,
     /// The tab the menu asked for since the last reading.
     pub wanted_tab: Option<String>,
@@ -28,7 +28,7 @@ pub struct Reading {
 pub fn read() -> Result<Reading, String> {
     let settings = ask("get", &Value::Null)?;
     if !settings.is_object() {
-        return Err("VNKey gửi cài đặt không đọc được.".into());
+        return Err("PhinKey gửi cài đặt không đọc được.".into());
     }
     let status = ask("status", &Value::Null)?;
     let text = |name: &str| status[name].as_str().map(str::to_owned);
@@ -45,7 +45,7 @@ pub fn set(path: &[&str], value: &Value) -> Result<(), String> {
     call("set", path, value).map(drop)
 }
 
-/// While a shortcut is recorded, VNKey must leave the keys alone.
+/// While a shortcut is recorded, PhinKey must leave the keys alone.
 pub fn set_recording(on: bool) -> Result<(), String> {
     ask("recording", &Value::Bool(on)).map(drop)
 }
@@ -61,7 +61,7 @@ fn call(command: &str, path: &[&str], value: &Value) -> Result<Value, String> {
 
 /// Every answer is an object with either a "value" or an "error".
 fn answer(reply: &[u8]) -> Result<Value, String> {
-    let unreadable = || "VNKey trả lời không đọc được.".to_owned();
+    let unreadable = || "PhinKey trả lời không đọc được.".to_owned();
     let mut reply: Value = serde_json::from_slice(reply).map_err(|_| unreadable())?;
     if let Some(error) = reply["error"].as_str() {
         return Err(error.to_owned());

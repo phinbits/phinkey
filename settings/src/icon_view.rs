@@ -85,7 +85,7 @@ fn dimmed(control: El, off: bool) -> El {
     control.disabled(off).opacity(if off { 0.4 } else { 1.0 })
 }
 
-/// Both icons on a dark and on a light bar, drawn by VNKey itself.
+/// Both icons on a dark and on a light bar, drawn by PhinKey itself.
 fn previews(state: &State) -> impl Iterator<Item = El> {
     let bars = [Color::srgb(0x1F1F1F), Color::srgb(0xEEEEEE)];
     let shown = state.icon.previews.iter().zip(bars);

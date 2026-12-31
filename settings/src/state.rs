@@ -1,4 +1,4 @@
-//! A copy of the settings for the window. Every change goes to VNKey first.
+//! A copy of the settings for the window. Every change goes to PhinKey first.
 
 use std::path::PathBuf;
 
@@ -52,7 +52,7 @@ pub struct State {
     pub macros: Macros,
     pub apps: Apps,
     pub icon: IconEditor,
-    /// Why VNKey can't type.
+    /// Why PhinKey can't type.
     pub problem: String,
     pub is_trusted: bool,
     pub has_log: bool,
@@ -64,7 +64,7 @@ pub struct State {
 
 impl State {
     pub fn new() -> State {
-        // A picture shows the same whether VNKey runs or not.
+        // A picture shows the same whether PhinKey runs or not.
         if rune::is_headless() {
             return State::sample();
         }
@@ -161,7 +161,7 @@ impl State {
         changed
     }
 
-    /// Everything that comes from VNKey, a moment after it changed there.
+    /// Everything that comes from PhinKey, a moment after it changed there.
     pub fn follow(&mut self, read: Result<Reading, String>) -> bool {
         let changed = self.take(read);
         let learned = apps::learn(self);
@@ -220,7 +220,7 @@ impl State {
         self.change(&[name], value);
     }
 
-    /// Returns whether VNKey took it.
+    /// Returns whether PhinKey took it.
     pub fn change(&mut self, path: &[&str], value: Value) -> bool {
         self.message = None;
         let done = agent::set(path, &value);

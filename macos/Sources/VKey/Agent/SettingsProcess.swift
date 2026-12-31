@@ -8,7 +8,7 @@ enum SettingsProcess {
 
     private static var process: Process?
     private static var request: String?
-    private static let program = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("VNKeySettings")
+    private static let program = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("PhinKeySettings")
 
     static func close() { process?.terminate() }
 

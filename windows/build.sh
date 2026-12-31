@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the app into build/windows for 64-bit Windows, on this machine: VNKey.exe, and
-# VNKeyGUI.exe, which is the same with the settings window inside.
+# Builds the app into build/windows for 64-bit Windows, on this machine: PhinKey.exe, and
+# PhinKeyGUI.exe, which is the same with the settings window inside.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,7 +18,7 @@ cargo build --release --manifest-path "$root/Cargo.toml" -p vkey-core --target "
 mkdir -p "$objects"
 "$here/app_name.sh" "$objects"
 # Holds the typing core too: two Rust libraries in one program would hold two standard libraries.
-"$root/settings/build.sh" windows "$objects/libvnkey_settings.a"
+"$root/settings/build.sh" windows "$objects/libphinkey_settings.a"
 
 flags=(-std=c++20 -O2 -ffunction-sections -fdata-sections -Wall -Wextra -Werror
   -DUNICODE -D_UNICODE -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00
@@ -48,4 +48,4 @@ build() {
 }
 
 build "$app_file" "$root/target/$target/release/libvkey_core.a"
-build "${app_file}GUI" "$objects/libvnkey_settings.a" -DVNKEY_GUI
+build "${app_file}GUI" "$objects/libphinkey_settings.a" -DPHINKEY_GUI

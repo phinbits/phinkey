@@ -13,7 +13,7 @@ constexpr const wchar_t *kLanguageNames[] = {S_LANGUAGE_LAST, S_LANGUAGE_VIETNAM
 // In the order of kOutputs.
 constexpr const wchar_t *kOutputNames[] = {S_OUTPUT_AUTO, S_OUTPUT_BACKSPACE, S_OUTPUT_GUARD,
                                            S_OUTPUT_SELECT};
-// VNKey takes up to 100.
+// PhinKey takes up to 100.
 constexpr uint32_t kDelays[] = {0, 2, 5, 10, 20, 50, 100};
 
 struct Preset {

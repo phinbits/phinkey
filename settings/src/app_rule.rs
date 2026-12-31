@@ -1,4 +1,4 @@
-//! What VNKey keeps for one app.
+//! What PhinKey keeps for one app.
 
 use serde_json::{Value, json};
 
@@ -43,7 +43,7 @@ impl<'a> AppRule<'a> {
         self.0["vietnamese"].as_bool().map(name)
     }
 
-    /// VNKey adds an entry for every app you type in; only some hold a choice of yours.
+    /// PhinKey adds an entry for every app you type in; only some hold a choice of yours.
     pub fn is_customised(self) -> bool {
         self.language() != "last"
             || self.method().is_some()

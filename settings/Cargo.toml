@@ -3,7 +3,7 @@
 [workspace]
 
 [package]
-name = "vnkey-settings"
+name = "phinkey-settings"
 version = "0.0.0"
 edition = "2024"
 publish = false

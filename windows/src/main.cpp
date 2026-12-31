@@ -7,9 +7,9 @@
 #include <objbase.h>
 #include <shlobj.h>
 
-#ifdef VNKEY_GUI
+#ifdef PHINKEY_GUI
 // The settings window, from settings/src/lib.rs.
-extern "C" void vnkey_settings_run();
+extern "C" void phinkey_settings_run();
 #endif
 
 namespace {
@@ -51,11 +51,11 @@ void show_running_copy() {
   PostMessageW(window, kShowSettingsMessage, 0, 0);
 }
 
-// Closes VNKey.exe and takes its place. Returns false when this copy has nothing left to do.
+// Closes PhinKey.exe and takes its place. Returns false when this copy has nothing left to do.
 bool take_over(SingleInstance &instance) {
   bool asked = false;
   for (DWORD waited = 0; waited < kReplaceWaitMs; waited += kTakeOverPollMs) {
-    // Another VNKeyGUI got there first.
+    // Another PhinKeyGUI got there first.
     if (FindWindowW(kMainWindowClass, kGuiWindowTitle)) {
       show_running_copy();
       return false;
@@ -76,9 +76,9 @@ bool take_over(SingleInstance &instance) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
-#ifdef VNKEY_GUI
+#ifdef PHINKEY_GUI
   if (std::wstring_view(arguments).starts_with(kWindowArgument)) {
-    vnkey_settings_run();
+    phinkey_settings_run();
     return 0;
   }
 #endif
@@ -98,6 +98,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     return 1;
   }
   App app(path);
-  // Opened by hand, VNKeyGUI shows what it is.
+  // Opened by hand, PhinKeyGUI shows what it is.
   return app.run(kHasWindow && *arguments == L'\0');
 }

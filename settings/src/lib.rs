@@ -1,7 +1,7 @@
-//! VNKey's settings window, drawn by Rune on macOS and Windows. It shows and changes the settings of the
-//! running VNKey, which owns the file.
+//! PhinKey's settings window, drawn by Rune on macOS and Windows. It shows and changes the settings of the
+//! running PhinKey, which owns the file.
 //!
-//! On macOS a program of its own (`main.rs`). On Windows a static library inside `VNKeyGUI.exe`,
+//! On macOS a program of its own (`main.rs`). On Windows a static library inside `PhinKeyGUI.exe`,
 //! together with the typing core, so that both Rust parts share one standard library.
 mod agent;
 mod app_rule;
@@ -44,14 +44,14 @@ const TYPICAL_HEIGHT: f64 = 430.0;
 #[cfg(windows)]
 const APP_ICON: u16 = 1;
 
-/// The C interface of the typing core, which `VNKeyGUI.exe` links from this library.
+/// The C interface of the typing core, which `PhinKeyGUI.exe` links from this library.
 #[cfg(windows)]
 pub use vkey_core::ffi;
 
-/// Runs the window until it is closed. `VNKeyGUI.exe` calls this.
+/// Runs the window until it is closed. `PhinKeyGUI.exe` calls this.
 #[cfg(windows)]
 #[unsafe(no_mangle)]
-pub extern "C" fn vnkey_settings_run() {
+pub extern "C" fn phinkey_settings_run() {
     run();
 }
 
@@ -59,13 +59,13 @@ pub fn run() {
     #[cfg(windows)]
     rune::set_app_icon_resource(APP_ICON);
     let app = App::new(spec());
-    // VNKey chooses the screen on Windows: see `settings_window.cpp`.
+    // PhinKey chooses the screen on Windows: see `settings_window.cpp`.
     #[cfg(windows)]
     let app = {
         center_windows::start();
         app.centered()
     };
-    // VNKey chooses the screen on macOS too, and passes its visible area.
+    // PhinKey chooses the screen on macOS too, and passes its visible area.
     #[cfg(target_os = "macos")]
     let app = match std::env::args().find_map(|argument| screen_area(&argument)) {
         Some(area) => app.logical_position(corner_on(area)),
@@ -130,14 +130,14 @@ fn spec() -> AppSpec<State> {
             }),
             ("welcome", |s| {
                 (s.is_first_start, s.is_trusted) = (true, false);
-                s.problem = "VNKey cần quyền Trợ năng (Accessibility) để gõ tiếng Việt".into();
+                s.problem = "PhinKey cần quyền Trợ năng (Accessibility) để gõ tiếng Việt".into();
             }),
             ("problem", |s| {
-                s.problem = "VNKey chưa chạy. Hãy mở lại VNKey.".into()
+                s.problem = "PhinKey chưa chạy. Hãy mở lại PhinKey.".into()
             }),
         ],
         ..AppSpec::new(
-            "Cài đặt VNKey",
+            "Cài đặt PhinKey",
             (page::WIDTH, 560.0),
             State::new,
             page::view,

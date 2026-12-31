@@ -1,4 +1,4 @@
-//! Stands in for VNKey in tests: it keeps the settings of the test that asks.
+//! Stands in for PhinKey in tests: it keeps the settings of the test that asks.
 
 use std::cell::RefCell;
 

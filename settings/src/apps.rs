@@ -23,7 +23,7 @@ const METHODS: &[(&str, &str)] = &[
     ("VNI", "vni"),
     ("Telex", "telex"),
 ];
-/// VNKey takes up to 100.
+/// PhinKey takes up to 100.
 const DELAYS: [u64; 7] = [0, 2, 5, 10, 20, 50, 100];
 
 #[derive(Default)]
@@ -316,7 +316,7 @@ fn add(state: &mut State, id: String) {
     state.apps.touched.insert(id);
 }
 
-/// How VNKey names an app: the bundle ID on macOS, the file name on Windows.
+/// How PhinKey names an app: the bundle ID on macOS, the file name on Windows.
 fn app_id(path: &Path) -> Result<String, String> {
     if Platform::current() == Platform::Mac {
         let id = agent::ask("app_id", &json!(path.to_string_lossy()))?;
@@ -348,7 +348,7 @@ pub fn learn(state: &mut State) -> bool {
         return true;
     }
     let Ok(answer) = agent::ask("describe_apps", &json!(new)) else {
-        // The next reading of the settings says that VNKey is gone.
+        // The next reading of the settings says that PhinKey is gone.
         return false;
     };
     for id in new {

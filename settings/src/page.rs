@@ -1,4 +1,4 @@
-//! The window: its tabs, and what VNKey has to say above them.
+//! The window: its tabs, and what PhinKey has to say above them.
 
 use rune::{Cx, El, col, row, text};
 use serde_json::Value;
@@ -31,12 +31,12 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         .children(page)
 }
 
-/// Whatever needs the user first: what stops VNKey from typing, a question, then news.
+/// Whatever needs the user first: what stops PhinKey from typing, a question, then news.
 fn notices(state: &State, look: &Look) -> Vec<El> {
     let mut notices = Vec::new();
     if state.is_first_start {
         let how = format!(
-            "Chào mừng đến với VNKey. Chọn kiểu gõ rồi gõ thử bên dưới. Nhấn {} hoặc bấm biểu tượng trên {} để chuyển tiếng Việt và tiếng Anh.",
+            "Chào mừng đến với PhinKey. Chọn kiểu gõ rồi gõ thử bên dưới. Nhấn {} hoặc bấm biểu tượng trên {} để chuyển tiếng Việt và tiếng Anh.",
             shortcut::label("ctrl+shift", state.platform),
             state.platform.bar()
         );

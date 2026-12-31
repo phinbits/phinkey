@@ -1,4 +1,4 @@
-//! Uses the window as a person does, in memory and against a stand-in for VNKey.
+//! Uses the window as a person does, in memory and against a stand-in for PhinKey.
 
 use std::fs;
 
@@ -67,7 +67,7 @@ impl Window {
     }
 }
 
-/// What VNKey holds, not the copy in the window.
+/// What PhinKey holds, not the copy in the window.
 fn saved(path: &str) -> Value {
     let settings = agent::read().map(|read| read.settings);
     settings
@@ -163,7 +163,7 @@ fn an_icon_is_made_step_by_step() {
 
 #[test]
 fn settings_are_replaced_only_after_a_yes() {
-    let folder = std::env::temp_dir().join(format!("vnkey-import-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("phinkey-import-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("settings.json");
     fs::write(

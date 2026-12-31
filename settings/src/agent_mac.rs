@@ -80,7 +80,7 @@ pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, Strin
             return Err("Không đủ bộ nhớ.".into());
         };
         let port = Owned::new(CFMessagePortCreateRemote(null(), name.0));
-        let port = port.ok_or("VNKey chưa chạy. Hãy mở lại VNKey.")?;
+        let port = port.ok_or("PhinKey chưa chạy. Hãy mở lại PhinKey.")?;
         let mut reply: Ref = null_mut();
         let status = CFMessagePortSendRequest(
             port.0,
@@ -92,7 +92,7 @@ pub fn ask(command: &str, path: &[&str], value: &Value) -> Result<Vec<u8>, Strin
             &mut reply,
         );
         let reply = Owned::new(reply).filter(|_| status == 0);
-        let reply = reply.ok_or_else(|| format!("VNKey không trả lời (mã {status})."))?;
+        let reply = reply.ok_or_else(|| format!("PhinKey không trả lời (mã {status})."))?;
         let length = CFDataGetLength(reply.0) as usize;
         if length == 0 {
             return Ok(Vec::new());

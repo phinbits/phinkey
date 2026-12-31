@@ -25,7 +25,7 @@ fn options(state: &State, look: &Look) -> El {
     let mut rows = vec![columns(start, sound)];
     if state.platform == Platform::Mac {
         let lock = Check::new("lock_badge", "Hiện ổ khoá khi bàn phím bị khoá")
-            .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó VNKey không gõ được, dù có hiện ổ khoá hay không.");
+            .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó PhinKey không gõ được, dù có hiện ổ khoá hay không.");
         rows.push(lock.build(state, look));
     }
     let chosen = if state.is_on("start_vietnamese") {
@@ -95,13 +95,13 @@ fn data(state: &State, look: &Look) -> El {
         .child(row().grow(1.0).child(log))
         .child(show)
         .h(36.0);
-    let rows = [control_row("Cài đặt của VNKey", help, backup, look), log];
+    let rows = [control_row("Cài đặt của PhinKey", help, backup, look), log];
     section("Dữ liệu", group(rows, look), look)
 }
 
 fn export(_: &mut State, tx: &mut Tx) {
-    let mut options = FileDialogOptions::new().filter("Cài đặt VNKey", &["json"]);
-    options.file_name = Some("Cài đặt VNKey.json".into());
+    let mut options = FileDialogOptions::new().filter("Cài đặt PhinKey", &["json"]);
+    options.file_name = Some("Cài đặt PhinKey.json".into());
     tx.save_file(options, |state: &mut State, answer, _| {
         let Some(path) = state.picked(answer) else {
             return;
@@ -115,8 +115,8 @@ fn export(_: &mut State, tx: &mut Tx) {
 
 fn import(_: &mut State, tx: &mut Tx) {
     let options = FileDialogOptions::new()
-        .message("Chọn tệp cài đặt đã xuất từ VNKey")
-        .filter("Cài đặt VNKey", &["json"]);
+        .message("Chọn tệp cài đặt đã xuất từ PhinKey")
+        .filter("Cài đặt PhinKey", &["json"]);
     tx.open_file(options, |state: &mut State, answer, _| {
         let Some(path) = state.picked(answer) else {
             return;

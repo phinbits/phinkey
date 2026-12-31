@@ -1,4 +1,4 @@
-//! Pictures VNKey draws, sent as {"width", "height", "rgba"} with the bytes in hex.
+//! Pictures PhinKey draws, sent as {"width", "height", "rgba"} with the bytes in hex.
 
 use rune::Pixels;
 use serde_json::Value;

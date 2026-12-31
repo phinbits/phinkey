@@ -31,12 +31,12 @@ fn decode(bytes: &[u8]) -> Option<String> {
     }
 }
 
-/// VNKey gives what is missing its default, so a file of another kind would reset everything.
+/// PhinKey gives what is missing its default, so a file of another kind would reset everything.
 pub fn read_settings(path: &Path) -> Result<Value, String> {
     let settings: Option<Value> = serde_json::from_str(&read_text(path)?).ok();
     settings
         .filter(|settings| settings["macros"].is_object())
-        .ok_or_else(|| "Tệp này không phải là cài đặt của VNKey.".into())
+        .ok_or_else(|| "Tệp này không phải là cài đặt của PhinKey.".into())
 }
 
 /// Through a second file, so that a full disk can't leave half of one behind.
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     fn exported_settings_come_back_and_other_files_do_not() {
-        let folder = std::env::temp_dir().join(format!("vnkey-files-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("phinkey-files-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let path = folder.join("settings.json");
         let settings = json!({"macros": {"vn": "Việt Nam"}, "method": "vni"});

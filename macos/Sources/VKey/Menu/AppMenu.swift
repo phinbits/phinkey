@@ -68,7 +68,7 @@ private func outputMenu(_ settings: MenuSettings, id: String) -> MenuItem {
 private func delayMenu(_ settings: MenuSettings, id: String) -> MenuItem {
     let path = ["apps", id, "delay_ms"]
     let current = settings.value(path) as? Int ?? 0
-    // VNKey takes up to 100.
+    // PhinKey takes up to 100.
     let delays = Set([0, 2, 5, 10, 20, 50, 100, current]).sorted()
     return .submenu("Nghỉ giữa các phím", delays.map { delay in
         settings.choice(delay == 0 ? "Không nghỉ" : "\(delay) ms", path, delay, checked: delay == current)
