@@ -53,6 +53,29 @@ private func pixel(_ icon: NSImage, scale: Int, _ x: Int, _ y: Int) -> [Int] {
     #expect(Health.State.working.advice == nil && Health.State.needsPermission.advice == nil)
 }
 
+@Test func aPictureKeepsItsColoursOrTakesTheBars() {
+    // A red dot, 2 points each way.
+    let dot = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII="
+    let icon = { (value: String, foreground: String) in
+        IconRenderer.image(IconStyle(["kind": "image", "value": value, "foreground": foreground]))
+    }
+    let colours = { (icon: NSImage) in String((icon.picture(height: 18)?["rgba"] as? String ?? "").prefix(8)) }
+    #expect(!icon(dot, "").isTemplate && icon(dot, "auto").isTemplate && !icon(dot, "#00FF00").isTemplate)
+    #expect(colours(icon(dot, "")) == "00000000" && icon(dot, "").size.width == 18)
+    let middle = { (icon: NSImage) -> String in
+        let hex = Array(icon.picture(height: 18)?["rgba"] as? String ?? "")
+        return String(hex[(9 * 18 + 9) * 8..<(9 * 18 + 10) * 8])
+    }
+    #expect(middle(icon(dot, "")) == "ff0000ff" && middle(icon(dot, "#00FF00")) == "00ff00ff")
+    // An automatic box can't be cut around several colours, so it is white.
+    let boxed = IconRenderer.image(IconStyle(["kind": "image", "value": dot, "background": "auto"]))
+    let edge = Array(boxed.picture(height: 18)?["rgba"] as? String ?? "")
+    let at = (9 * Int(boxed.size.width) + 1) * 8
+    #expect(!boxed.isTemplate && String(edge[at..<at + 8]) == "ffffffff")
+    // What holds no picture, an old path included, still leaves something to click.
+    #expect(icon("/Users/a/b.png", "").size.width == 18)
+}
+
 @Test func aPictureHoldsStraightColours() {
     let half = NSImage(size: NSSize(width: 2, height: 1), flipped: false) { bounds in
         NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 0.5).setFill()

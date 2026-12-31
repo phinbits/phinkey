@@ -15,6 +15,9 @@ license = "MIT"
 rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "text-full", "text-edit", "accessibility", "cpu-boot", "desktop-shell", "native-file-dialog", "virtual-list", "metal-backend"] }
 rune-kit-core = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
 serde_json = "1"
+# The user's own icon, turned into the PNG the settings keep: only the formats the file window offers.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png"] }
+resvg = { version = "0.51", default-features = false, features = ["memmap-fonts", "system-fonts", "text"] }
 # For the key sign. On Windows also the one static library with the typing core in it: see
 # `windows/build.sh`.
 vkey-core = { path = "../core" }
@@ -36,4 +39,8 @@ panic = "abort"
 
 # The window is small, not fast. Typing is the other way round.
 [profile.release.package.vkey-core]
+opt-level = 3
+
+# Drawing a picked picture is all arithmetic.
+[profile.release.package.tiny-skia]
 opt-level = 3

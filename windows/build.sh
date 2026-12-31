@@ -41,7 +41,7 @@ build() {
   x86_64-w64-mingw32-g++ -municode -mwindows -static -s \
     -Wl,--gc-sections -Wl,--dynamicbase -Wl,--high-entropy-va -Wl,--nxcompat \
     "${linked[@]}" "$library" \
-    -lgdiplus -lole32 -lshell32 -luuid -luxtheme -lwtsapi32 \
+    -lgdiplus -lole32 -lshell32 -lshlwapi -luuid -luxtheme -lwtsapi32 \
     -lws2_32 -luserenv -lntdll -lbcrypt -lsynchronization -ldbghelp -lwinhttp -lcrypt32 \
     -o "$out/$name.exe"
   echo "$out/$name.exe"

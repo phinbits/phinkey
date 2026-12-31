@@ -16,6 +16,7 @@ mod icons;
 mod look;
 mod macro_list;
 mod macros;
+mod own_picture;
 mod page;
 mod parts;
 mod picture;

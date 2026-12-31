@@ -1,6 +1,8 @@
 //! The icon the user makes, one for each language: what is typed, picked and saved. Every change shows on
 //! the bar at once. `icon_view.rs` draws it.
 
+use std::path::Path;
+
 use rune::{FileDialogOptions, Pixels, PopupItem, PopupMenu, TextEdit, Tx};
 use serde_json::{Value, json};
 use vkey_core::key_sign;
@@ -8,6 +10,7 @@ use vkey_core::key_sign;
 use crate::agent;
 use crate::icons::AUTOMATIC;
 use crate::look::paint;
+use crate::own_picture;
 use crate::picture;
 use crate::platform::Platform;
 use crate::state::State;
@@ -145,7 +148,16 @@ pub fn toggle(state: &mut State) {
 pub fn fill(state: &mut State) {
     let style = style(state);
     let text = |name| TextEdit::new(part(style, name));
-    let (value, foreground) = (text("value"), text("foreground"));
+    // A picture is far too long to be a text field.
+    let value = if part(style, "kind") == "image" {
+        TextEdit::default()
+    } else {
+        text("value")
+    };
+    let foreground = match part(style, "foreground") {
+        AUTOMATIC => TextEdit::default(),
+        _ => text("foreground"),
+    };
     let background = match part(style, "background") {
         AUTOMATIC => TextEdit::default(),
         key if is_key(key) => TextEdit::default(),
@@ -183,8 +195,9 @@ pub fn save_typed(state: &mut State) {
     for part_of in [Part::Foreground, Part::Background] {
         let name = part_of.setting();
         let typed = part_of.edit(&mut state.icon).text.trim().to_uppercase();
-        // An empty background is the automatic one, or none.
-        if typed.is_empty() && name == "background" || typed == part(saved, name) {
+        // An empty field also stands for the automatic colour, and an empty background for none.
+        let is_left = typed.is_empty() && (name == "background" || part(saved, name) == AUTOMATIC);
+        if is_left || typed == part(saved, name) {
             continue;
         }
         if !typed.is_empty() && paint(&typed).is_none() {
@@ -210,25 +223,43 @@ pub fn choose_kind(state: &mut State, kind: &'static str) {
         "symbol" => symbol,
         _ => letter,
     };
-    if part(style(state), "kind") != kind {
-        change(state, &[("kind", json!(kind)), ("value", json!(value))]);
+    let old = part(style(state), "kind").to_owned();
+    if old == kind {
+        return;
     }
+    let mut changes = vec![("kind", json!(kind)), ("value", json!(value))];
+    // A picture reads the colour in its own way.
+    if old == "image" || kind == "image" {
+        changes.push(("foreground", json!("")));
+    }
+    change(state, &changes);
 }
 
 pub fn pick_image(tx: &mut Tx) {
     let options =
-        FileDialogOptions::new().filter("Ảnh", &["png", "ico", "jpg", "jpeg", "gif", "bmp"]);
+        FileDialogOptions::new().filter("Ảnh", &["png", "svg", "ico", "jpg", "jpeg", "gif", "bmp"]);
     tx.open_file(options, |state: &mut State, answer, _| {
         if let Some(path) = state.picked(answer) {
+            use_picture(state, &path);
+        }
+    });
+}
+
+fn use_picture(state: &mut State, path: &Path) {
+    match own_picture::read(path) {
+        Ok(picture) => {
+            let foreground = if picture.is_one_colour { AUTOMATIC } else { "" };
             change(
                 state,
                 &[
                     ("kind", json!("image")),
-                    ("value", json!(path.to_string_lossy())),
+                    ("value", json!(picture.value)),
+                    ("foreground", json!(foreground)),
                 ],
             );
         }
-    });
+        Err(problem) => state.fail(problem),
+    }
 }
 
 pub fn pick_symbol(_: &mut State, tx: &mut Tx) {

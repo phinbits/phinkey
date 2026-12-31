@@ -17,7 +17,7 @@ pub fn read_text(path: &Path) -> Result<String, String> {
         .ok_or_else(|| "Tệp này không phải văn bản UTF-8 hay UTF-16.".into())
 }
 
-fn decode(bytes: &[u8]) -> Option<String> {
+pub fn decode(bytes: &[u8]) -> Option<String> {
     let wide = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
         let (pairs, left) = rest.as_chunks::<2>();
         let units: Vec<u16> = pairs.iter().map(|pair| unit(*pair)).collect();

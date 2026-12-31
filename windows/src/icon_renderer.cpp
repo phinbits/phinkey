@@ -11,11 +11,13 @@ using std::max;
 using std::min;
 }  // namespace Gdiplus
 #include <gdiplus.h>
+#include <shlwapi.h>
 
 #include <charconv>
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace vkey {
 namespace {
@@ -38,11 +40,24 @@ bool is_light(uint32_t rgb) {
   return red * 299 + green * 587 + blue * 114 > 150 * 1000;
 }
 
+// An automatic badge is one colour, so its letter is a hole that shows the taskbar.
+bool cuts_out(const IconStyle &style) {
+  // A picture in its own colors can't be a hole.
+  const bool own_colors = style.kind == "image" && style.foreground.empty();
+  return style.background == kAutomaticColor && !own_colors;
+}
+
+// The box behind the icon, white for a picture that can't be cut out of an automatic one.
+std::optional<uint32_t> box_color(const IconStyle &style) {
+  if (style.background == kAutomaticColor && !cuts_out(style)) return 0xFFFFFF;
+  return parse_color(style.background);
+}
+
 // Automatic text must be readable on what is behind it: the box if there is one, else the taskbar.
 Color text_color(const IconRequest &request) {
   if (const auto chosen = parse_color(request.style.foreground)) return opaque(*chosen);
   if (const auto key = key_of(request)) return opaque(key->ink);
-  const auto box = parse_color(request.style.background);
+  const auto box = box_color(request.style);
   const bool on_light = box ? is_light(*box) : request.light_taskbar;
   return opaque(on_light ? 0x1A1A1A : 0xFFFFFF);
 }
@@ -54,11 +69,6 @@ void add_rounded_box(GraphicsPath &path, const RectF &box) {
   path.AddArc(box.GetRight() - corner, box.GetBottom() - corner, corner, corner, 0, 90);
   path.AddArc(box.X, box.GetBottom() - corner, corner, corner, 90, 90);
   path.CloseFigure();
-}
-
-// An automatic badge is one colour, so its letter is a hole that shows the taskbar.
-bool cuts_out(const IconStyle &style) {
-  return style.background == kAutomaticColor && style.kind != "image";
 }
 
 // The key without what is on it. It is put together on a canvas of its own and then poured into the
@@ -102,9 +112,11 @@ RectF draw_box(Graphics &graphics, const IconRequest &request) {
     return RectF(padding, padding / 2, size - 2 * padding, size - key->lip - padding);
   }
   const REAL line = request.style.outline ? std::max(1.0f, std::round(size / 16)) : 0;
-  const auto background = parse_color(request.style.background);
+  const auto background = box_color(request.style);
   RectF box(line / 2, line / 2, size - line, size - line);
-  if (!background && line == 0 && request.style.kind == "image") return box;
+  if (!background && line == 0 && request.style.kind == "image" && !cuts_out(request.style)) {
+    return box;
+  }
   GraphicsPath path;
   add_rounded_box(path, box);
   if (background) {
@@ -184,26 +196,77 @@ std::wstring draw_symbol(Graphics &graphics, const IconRequest &request) {
   return draw_glyphs(graphics, request, {text, older});
 }
 
-// An address such as `\\\\server\\file`, which a settings file from someone else could hold, would
-// send the user's sign-in to that server.
-bool has_drive(const std::wstring &path) {
-  return path.size() > 2 && path[1] == L':' && (path[2] == L'\\' || path[2] == L'/');
+struct Releaser {
+  void operator()(IUnknown *object) const { object->Release(); }
+};
+
+// The picture itself, or with a foreground its shape filled with that color.
+void draw_picture(Graphics &graphics, const IconRequest &request, Image &image,
+                  const RectF &target) {
+  ImageAttributes attributes;
+  if (!request.style.foreground.empty()) {
+    const Color tint = text_color(request);
+    ColorMatrix fill{};
+    fill.m[3][3] = fill.m[4][4] = 1;
+    fill.m[4][0] = tint.GetR() / 255.0f;
+    fill.m[4][1] = tint.GetG() / 255.0f;
+    fill.m[4][2] = tint.GetB() / 255.0f;
+    attributes.SetColorMatrix(&fill);
+  }
+  graphics.DrawImage(&image, target, 0, 0, static_cast<REAL>(image.GetWidth()),
+                     static_cast<REAL>(image.GetHeight()), UnitPixel, &attributes);
+}
+
+// A badge in the foreground's color with the picture as a hole in it. GDI+ can't take one image out
+// of another, so it is done pixel by pixel.
+void draw_cut_out(Graphics &graphics, const IconRequest &request, Image &image,
+                  const RectF &target) {
+  const int size = request.size;
+  Bitmap badge(size, size, PixelFormat32bppARGB), hole(size, size, PixelFormat32bppARGB);
+  {
+    Graphics on(&badge), in(&hole);
+    on.SetSmoothingMode(SmoothingModeAntiAlias);
+    in.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+    GraphicsPath path;
+    add_rounded_box(path, RectF(0, 0, static_cast<REAL>(size), static_cast<REAL>(size)));
+    const SolidBrush brush(text_color(request));
+    on.FillPath(&brush, &path);
+    in.DrawImage(&image, target);
+  }
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      Color of_badge, of_hole;
+      badge.GetPixel(x, y, &of_badge);
+      hole.GetPixel(x, y, &of_hole);
+      const int alpha = of_badge.GetA() * (255 - of_hole.GetA()) / 255;
+      badge.SetPixel(x, y, Color(static_cast<BYTE>(alpha), of_badge.GetR(), of_badge.GetG(),
+                                 of_badge.GetB()));
+    }
+  }
+  graphics.DrawImage(&badge, 0, 0, size, size);
 }
 
 std::wstring draw_image(Graphics &graphics, const IconRequest &request) {
-  const std::wstring path = widen(request.style.value);
-  if (!has_drive(path)) return fill(S_ICON_NO_IMAGE, path);
-  Bitmap image(path.c_str());
-  if (image.GetLastStatus() != Ok || image.GetWidth() == 0 || image.GetHeight() == 0) {
-    return fill(S_ICON_NO_IMAGE, path);
-  }
+  std::vector<uint8_t> png(VK_PICTURE_MAX);
+  const size_t length = vk_picture_png(request.style.value.c_str(), png.data());
+  if (length == 0) return S_ICON_NO_IMAGE;
+  // Declared first, because the image reads from it for as long as it lives.
+  const std::unique_ptr<IStream, Releaser> stream(
+      SHCreateMemStream(png.data(), static_cast<UINT>(length)));
+  if (!stream) return S_ICON_FAILED;
+  Bitmap image(stream.get());
+  if (image.GetLastStatus() != Ok) return S_ICON_NO_IMAGE;
   const RectF space = draw_box(graphics, request);
   const REAL width = static_cast<REAL>(image.GetWidth());
   const REAL height = static_cast<REAL>(image.GetHeight());
   const REAL scale = std::min(space.Width / width, space.Height / height);
   const RectF target(space.X + (space.Width - width * scale) / 2,
                      space.Y + (space.Height - height * scale) / 2, width * scale, height * scale);
-  graphics.DrawImage(&image, target);
+  if (cuts_out(request.style)) {
+    draw_cut_out(graphics, request, image, target);
+  } else {
+    draw_picture(graphics, request, image, target);
+  }
   return {};
 }
 

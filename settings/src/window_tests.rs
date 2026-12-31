@@ -175,6 +175,32 @@ fn an_icon_is_made_step_by_step() {
 }
 
 #[test]
+fn a_picked_picture_is_kept_in_the_settings() {
+    let folder = std::env::temp_dir().join(format!("phinkey-picture-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("dot.svg");
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle cx="4" cy="4" r="3"/></svg>"#;
+    fs::write(&path, svg).unwrap();
+    let mut window = Window::open(Tab::System);
+    window.click("button-Tuỳ chỉnh…");
+    window.click("image");
+    window.click("button-Chọn ảnh…");
+    window
+        .0
+        .resolve_file_dialog(Some(path))
+        .expect("an open dialog");
+    window.settle();
+    let value = saved("/icon/vietnamese/value");
+    assert!(vkey_core::picture::png(value.as_str().unwrap()).is_some());
+    assert_eq!(saved("/icon/vietnamese/foreground"), "auto");
+    window.click("Màu của ảnh");
+    assert_eq!(saved("/icon/vietnamese/foreground"), "");
+    window.click("text");
+    assert_eq!(saved("/icon/vietnamese/value"), "V");
+    fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
 fn the_key_sign_is_chosen_and_keeps_its_key_when_a_letter_changes() {
     let mut window = Window::open(Tab::System);
     window.click("Khối");

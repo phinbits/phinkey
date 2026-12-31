@@ -1,6 +1,14 @@
 import AppKit
+import CVKey
 
 extension NSImage {
+    /// The user's picture from an icon's value, or nothing when it holds none that the core takes.
+    static func own(_ value: String) -> NSImage? {
+        var png = [UInt8](repeating: 0, count: Int(VK_PICTURE_MAX))
+        let length = vk_picture_png(value, &png)
+        return length > 0 ? NSImage(data: Data(png.prefix(length))) : nil
+    }
+
     /// The pixels for the settings window: straight RGBA, row by row from the top, in hex.
     func picture(height: Int) -> [String: Any]? {
         guard size.height > 0, height > 0 else { return nil }

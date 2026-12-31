@@ -90,6 +90,11 @@ typedef struct {
 // Fills `out` and returns true when an icon's background makes it a key.
 bool vk_key_sign_of(const char *background, float size, const char *letter, vk_key_sign *out);
 
+// The PNG of a picture icon, from its value in the settings. Writes it to out, which holds
+// VK_PICTURE_MAX bytes, and returns its length, or 0 when the value is no picture we can show.
+#define VK_PICTURE_MAX 300000
+size_t vk_picture_png(const char *value, uint8_t *out);
+
 // Reads the text of an EVKey or UniKey macro file. Returns how many macros it held.
 uint32_t vk_import_macros(vk_handle *handle, const char *content);
 

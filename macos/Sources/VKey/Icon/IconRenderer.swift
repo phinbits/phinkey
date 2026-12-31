@@ -51,9 +51,12 @@ enum IconRenderer {
     static func image(_ style: IconStyle) -> NSImage {
         if KeySign.of(style, size: boxHeight) != nil { return keyImage(style) }
         let foreground = color(style.foreground)
-        let fill = color(style.background)
-        let cutsOut = style.background == IconStyle.automatic && !hasOwnColours(style)
-        let tint = foreground ?? fill.map(contrast) ?? .black
+        let isAutomatic = style.background == IconStyle.automatic
+        let hasOwn = hasOwnColours(style)
+        let cutsOut = isAutomatic && !hasOwn
+        // What has its own colours can't follow the menu bar, so its box and line have to suit any.
+        let fill = color(isAutomatic && hasOwn ? "#FFFFFF" : style.background)
+        let tint = foreground ?? fill.map(contrast) ?? (hasOwn ? .gray : .black)
         let content = content(style, tint: tint)
         let shrink = min(1, maxWidth / max(content.size.width, 1))
         let size = NSSize(width: content.size.width * shrink, height: content.size.height * shrink)
@@ -72,7 +75,7 @@ enum IconRenderer {
             return true
         }
         // A template image is recoloured by macOS to suit the menu bar. Any chosen colour rules that out.
-        image.isTemplate = foreground == nil && fill == nil && !hasOwnColours(style)
+        image.isTemplate = foreground == nil && fill == nil && !hasOwn
         image.accessibilityDescription = style.value
         return image
     }
@@ -133,7 +136,8 @@ enum IconRenderer {
     }
 
     private static func hasOwnColours(_ style: IconStyle) -> Bool {
-        style.kind == "image" || style.kind == "text" && isEmoji(style.value)
+        // A picture with a foreground is its shape in one colour, as a symbol is.
+        style.kind == "image" && style.foreground.isEmpty || style.kind == "text" && isEmoji(style.value)
     }
 
     private static func isEmoji(_ text: String) -> Bool {
@@ -144,10 +148,10 @@ enum IconRenderer {
         let isBoxed = style.shape != .none
         switch style.kind {
         case "image":
-            guard let image = NSImage(contentsOfFile: style.value), image.size.height > 0 else { break }
+            guard let image = NSImage.own(style.value), image.size.height > 0 else { break }
             let tall = isBoxed ? boxHeight - 4 : boxHeight
             image.size = NSSize(width: image.size.width * tall / image.size.height, height: tall)
-            return image
+            return style.foreground.isEmpty ? image : tinted(image, tint)
         case "symbol":
             let configuration = NSImage.SymbolConfiguration(pointSize: isBoxed ? 11 : bareHeight, weight: .medium)
             guard let image = NSImage(systemSymbolName: style.value, accessibilityDescription: nil) else { break }

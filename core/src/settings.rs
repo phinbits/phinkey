@@ -160,9 +160,10 @@ impl Icon {
 #[serde(default)]
 pub struct IconStyle {
     pub kind: IconKind,
-    /// The text, the SF Symbol name (macOS) or the image path.
+    /// The text, the SF Symbol name (macOS) or the picture itself: see `picture`.
     pub value: String,
-    /// `#RRGGBB`; empty follows the menu bar or taskbar.
+    /// `#RRGGBB`; empty follows the menu bar or taskbar. A picture keeps its own colours when this
+    /// is empty, and takes the bar's with `auto`.
     pub foreground: String,
     /// `#RRGGBB`; empty draws no box behind the icon; `auto` draws one in the colour of the menu
     /// bar's or taskbar's own icons and cuts the icon out of it; `key-red` and `key-blue` draw a

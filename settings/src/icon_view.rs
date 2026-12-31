@@ -2,6 +2,7 @@
 
 use rune::{Color, El, Tx, el, row, spacer, text};
 use serde_json::json;
+use vkey_core::picture;
 
 use crate::controls::{CONTROL, button, segments, small_button, text_field};
 use crate::icon_editor::{
@@ -21,6 +22,10 @@ const FRAMES: &[(&str, &str)] = &[
     ("Đặc", "filled"),
     ("Phím", "key"),
 ];
+/// What comes before the colours. The values are what gets saved.
+const INKS: &[(&str, &str)] = &[("Tự động", "")];
+const PICTURE_INKS: &[(&str, &str)] = &[("Màu của ảnh", ""), ("Theo màu thanh", AUTOMATIC)];
+const FILLS: &[(&str, &str)] = &[("Tự động", AUTOMATIC)];
 const COLOURS: [(&str, &str); 8] = [
     ("Trắng", "#FFFFFF"),
     ("Đen", "#000000"),
@@ -69,10 +74,14 @@ pub fn view(state: &State, look: &Look) -> El {
             ],
         );
     });
-    let is_image = part(style, "kind") == "image";
-    let ink = dimmed(colours(Part::Foreground, "", state, look), is_image);
+    let ink_choices = if part(style, "kind") == "image" {
+        PICTURE_INKS
+    } else {
+        INKS
+    };
+    let ink = colours(Part::Foreground, ink_choices, state, look);
     let fill = dimmed(
-        colours(Part::Background, AUTOMATIC, state, look),
+        colours(Part::Background, FILLS, state, look),
         frame(style) != "filled",
     );
     let rows = [
@@ -112,29 +121,25 @@ fn previews(state: &State) -> impl Iterator<Item = El> {
     })
 }
 
-/// The letters, the name of the symbol, or the file.
+/// The letters, the name of the symbol, or the picture.
 fn content(state: &State, look: &Look) -> El {
     let style = style(state);
     let is_mac = state.platform == Platform::Mac;
     let field = |hint: &str| typed(Part::Value, "Nội dung", hint, state, look);
     let (name, help, control) = match part(style, "kind") {
         "image" => {
-            let path = part(style, "value");
-            let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
-            let file = text(file.to_owned())
-                .font(body())
-                .color(look.quiet)
-                .truncate();
+            let status = if picture::png(part(style, "value")).is_some() {
+                "Đang dùng ảnh bạn chọn."
+            } else {
+                "Chưa có ảnh."
+            };
+            let status = text(status).font(body()).color(look.quiet);
             let pick = button("Chọn ảnh…", false, look)
                 .on_press(|_: &mut State, tx: &mut Tx| pick_image(tx));
             (
-                "Tệp",
-                "",
-                row()
-                    .gap(NEAR)
-                    .center_y()
-                    .child(row().max_w(220.0).child(file))
-                    .child(pick),
+                "Ảnh",
+                "PNG, SVG, JPG, GIF, BMP hoặc ICO.",
+                row().gap(NEAR).center_y().child(status).child(pick),
             )
         }
         "symbol" if is_mac => {
@@ -171,10 +176,10 @@ fn typed(which: Part, label: &str, hint: &str, state: &State, look: &Look) -> El
         .on_focus_lost(|state: &mut State, _: &mut Tx| save_typed(state))
 }
 
-/// Colours to pick from, with "automatic" first and any other colour last.
-fn colours(which: Part, automatic: &'static str, state: &State, look: &Look) -> El {
+/// Colours to pick from, with the `first` ones ahead and any other colour last.
+fn colours(which: Part, first: &'static [(&str, &str)], state: &State, look: &Look) -> El {
     let chosen = part(style(state), which.setting());
-    let choices = [("Tự động", automatic)].into_iter().chain(COLOURS);
+    let choices = first.iter().copied().chain(COLOURS);
     let swatches = choices.map(|(name, value)| {
         let is_chosen = chosen == value;
         let dot = el()
@@ -183,6 +188,11 @@ fn colours(which: Part, automatic: &'static str, state: &State, look: &Look) -> 
             .border(1.0, look.control_edge);
         let dot = match paint(value) {
             Some(colour) => dot.fill(colour),
+            // Several colours: the ones the picture has.
+            None if name == PICTURE_INKS[0].0 => dot.linear_gradient(
+                std::f32::consts::FRAC_PI_4,
+                [(0.2, Color::srgb(0xFBC02D)), (0.8, Color::srgb(0x1976D2))],
+            ),
             // Half of each bar: it follows the bar.
             None => dot.linear_gradient(
                 std::f32::consts::FRAC_PI_2,

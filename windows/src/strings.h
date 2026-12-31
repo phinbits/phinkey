@@ -118,7 +118,7 @@
 #define S_MACROS_ENABLED W("&Bật gõ tắt")
 
 // Icons that can't be drawn
-#define S_ICON_NO_IMAGE W("Không mở được ảnh %1.")
+#define S_ICON_NO_IMAGE W("Không mở được ảnh của biểu tượng.")
 #define S_ICON_NO_TEXT W("Biểu tượng chưa có gì để vẽ.")
 #define S_ICON_BAD_SYMBOL W("%1 không phải mã ký hiệu. Hãy dùng bốn chữ số hệ 16, ví dụ E765.")
 #define S_ICON_FAILED W("Không vẽ được biểu tượng.")

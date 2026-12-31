@@ -10,6 +10,7 @@ pub mod key_sign;
 mod lenient;
 pub mod macros;
 pub mod method;
+pub mod picture;
 pub mod settings;
 pub mod syllable;
 pub mod text;
