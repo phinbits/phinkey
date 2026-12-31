@@ -64,4 +64,8 @@ windows/build.sh    # tạo PhinKey.exe và PhinKeyGUI.exe trong build/windows
 - **Lặp hoặc mất chữ:** tắt các bộ gõ khác. Nếu chỉ lỗi ở một ứng dụng, vào menu đổi "Cách ghi chữ" của ứng dụng đó.
 - **Không gõ được trong một ứng dụng Windows:** có thể ứng dụng đang chạy quyền quản trị. Vào menu PhinKey, chọn "Chạy lại với quyền quản trị".
 
+## Giấy phép
+
+[MIT](LICENSE). Made by Nguyen Tran (Dan), [@dandehoon](https://github.com/dandehoon).
+
 Tiếng Việt muôn năm!

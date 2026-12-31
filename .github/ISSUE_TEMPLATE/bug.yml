@@ -1,0 +1,42 @@
+name: Báo lỗi
+description: PhinKey chạy không đúng.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Đừng dán mật khẩu hay nội dung riêng tư bạn đã gõ.**
+        Lỗi bảo mật thì báo riêng, theo SECURITY.md.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Chuyện gì đã xảy ra?
+      description: Bạn gõ gì, muốn ra chữ gì và thực tế ra chữ gì.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Gõ trong ứng dụng nào?
+      placeholder: Ví dụ Chrome (thanh địa chỉ), Word, Terminal
+  - type: dropdown
+    id: method
+    attributes:
+      label: Kiểu gõ
+      options: [Telex, VNI]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Hệ điều hành
+      placeholder: Ví dụ macOS 15.6 hoặc Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản PhinKey
+      description: "macOS: chọn PhinKey trong Finder rồi bấm ⌘I. Windows: chuột phải vào tệp .exe, chọn Properties, mục Details."
+    validations:
+      required: true

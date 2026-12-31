@@ -1,0 +1,11 @@
+name: Góp ý
+description: Điều bạn muốn PhinKey làm được.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Bạn muốn làm gì?
+      description: Việc bạn cần làm, và hiện giờ bạn đang làm bằng cách nào.
+    validations:
+      required: true
