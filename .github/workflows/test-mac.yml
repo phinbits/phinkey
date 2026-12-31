@@ -4,7 +4,9 @@ name: Test Mac
 # something the Mac app is made of has changed.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+    paths: [core/**, macos/**, settings/**, Cargo.*, .github/workflows/test-mac.yml]
+  pull_request:
     paths: [core/**, macos/**, settings/**, Cargo.*, .github/workflows/test-mac.yml]
   workflow_call:
 
