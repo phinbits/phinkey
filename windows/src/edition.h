@@ -1,5 +1,5 @@
-// Which of the two programs is being built: PhinKey.exe, or PhinKeyGUI.exe with -DPHINKEY_GUI, which also
-// holds the settings window.
+// Which of the two programs is being built: PhinKey.exe with -DPHINKEY_GUI, which holds the settings
+// window, or PhinKeyLite.exe without it.
 #pragma once
 
 namespace vkey {
@@ -10,14 +10,14 @@ inline constexpr bool kHasWindow = true;
 inline constexpr bool kHasWindow = false;
 #endif
 
-// The title of PhinKeyGUI's hidden main window, by which a second copy knows which one is running.
-// PhinKey.exe's is its name.
+// The title of PhinKey.exe's hidden main window, by which a second copy knows which one is running.
+// PhinKeyLite.exe's is the app's name.
 inline constexpr wchar_t kGuiWindowTitle[] = L"VKey.WithWindow";
 
-// Starts PhinKeyGUI.exe as the settings window instead of as the keyboard.
+// Starts PhinKey.exe as the settings window instead of as the keyboard.
 inline constexpr wchar_t kWindowArgument[] = L"--window";
 
-// Starts PhinKeyGUI.exe without showing the window, as when the computer starts.
+// Starts PhinKey.exe without showing the window, as when the computer starts.
 inline constexpr wchar_t kQuietArgument[] = L"--tray";
 
 }  // namespace vkey

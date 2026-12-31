@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds the settings window and puts it at a path: "mac", "mac-universal" or "windows", then the path.
 # For macOS a program, "mac-universal" one for Apple and Intel. For Windows a static library with the typing core in it, which
-# windows/build.sh links into PhinKeyGUI.exe.
+# windows/build.sh links into PhinKey.exe.
 set -euo pipefail
 system=${1:?mac, mac-universal or windows} to=${2:?where to put it}
 to=${to:A}

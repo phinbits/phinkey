@@ -9,9 +9,9 @@ enum class StartWindow { None, Settings, Welcome };
 
 struct Start {
   std::wstring_view arguments;
-  bool has_window = false;    // PhinKeyGUI.exe
+  bool has_window = false;    // PhinKey.exe
   bool has_settings = false;  // the settings file was there before this start
-  bool took_over = false;     // from a PhinKey.exe that was running
+  bool took_over = false;     // from a PhinKeyLite.exe that was running
 };
 
 inline StartWindow start_window(const Start &start) {

@@ -17,7 +17,7 @@ constexpr UINT kRestartPollMs = 500;
 constexpr DWORD kStartedMs = 2000;
 
 // The release's name for this program, whatever the user named the file.
-constexpr const char *kReleaseFile = kHasWindow ? "PhinKeyGUI.exe" : "PhinKey.exe";
+constexpr const char *kReleaseFile = kHasWindow ? "PhinKey.exe" : "PhinKeyLite.exe";
 
 // --replace makes it wait until we have quit. It runs as administrator when we do.
 bool start_program(const std::filesystem::path &program, Handle &successor) {

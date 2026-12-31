@@ -53,11 +53,11 @@ void show_running_copy() {
   PostMessageW(window, kShowSettingsMessage, 0, 0);
 }
 
-// Closes PhinKey.exe and takes its place. Returns false when this copy has nothing left to do.
+// Closes PhinKeyLite.exe and takes its place. Returns false when this copy has nothing left to do.
 bool take_over(SingleInstance &instance) {
   bool asked = false;
   for (DWORD waited = 0; waited < kReplaceWaitMs; waited += kTakeOverPollMs) {
-    // Another PhinKeyGUI got there first.
+    // Another PhinKey.exe got there first.
     if (FindWindowW(kMainWindowClass, kGuiWindowTitle)) {
       show_running_copy();
       return false;

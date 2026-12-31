@@ -17,7 +17,7 @@ a Swift app (`macos/`), a C++ app (`windows/`) and a settings window in Rust (`s
 cargo fmt --all --check    # format, then the same for the settings window:
 cargo fmt --manifest-path settings/Cargo.toml --check
 macos/build.sh             # build/PhinKey.app
-windows/build.sh           # build/windows/PhinKey.exe and PhinKeyGUI.exe
+windows/build.sh           # build/windows/PhinKey.exe and PhinKeyLite.exe
 release/test.sh            # tests the release scripts
 ```
 

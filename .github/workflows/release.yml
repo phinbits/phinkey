@@ -139,7 +139,7 @@ jobs:
           name: release-windows
           path: |
             build/windows/PhinKey.exe
-            build/windows/PhinKeyGUI.exe
+            build/windows/PhinKeyLite.exe
           if-no-files-found: error
           retention-days: 30
 

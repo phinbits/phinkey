@@ -190,7 +190,7 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
       }
       return 0;
     case WM_COPYDATA:
-      // Only the settings window asks, and PhinKey.exe has none.
+      // Only the settings window asks, and PhinKeyLite.exe has none.
       if (!kHasWindow) return FALSE;
       return answer_question(reinterpret_cast<HWND>(wide),
                              *reinterpret_cast<const COPYDATASTRUCT *>(data),

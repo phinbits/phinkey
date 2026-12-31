@@ -3,7 +3,7 @@
 # The settings folder and the names in the code stay "VKey", so that settings survive a new name.
 # The bundle ID stays com.phinbits.phinkey: macOS ties the permissions to it.
 app_name="PhinKey"  # shown in menus, windows and messages
-app_file="PhinKey"  # PhinKey.app, PhinKey.exe
+app_file="PhinKey"  # PhinKey.app, PhinKey.exe, PhinKeyLite.exe
 
 # The newest version tag is the only place that holds the version. A release is built before its tag
 # exists, and passes the version in APP_VERSION. Only such a build has updates.

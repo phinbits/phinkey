@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the app into build/windows for 64-bit Windows, on this machine: PhinKey.exe, and
-# PhinKeyGUI.exe, which is the same with the settings window inside.
+# Builds the app into build/windows for 64-bit Windows, on this machine: PhinKey.exe, with the
+# settings window inside, and PhinKeyLite.exe, which is the same without it.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -47,5 +47,5 @@ build() {
   echo "$out/$name.exe"
 }
 
-build "$app_file" "$root/target/$target/release/libvkey_core.a"
-build "${app_file}GUI" "$objects/libphinkey_settings.a" -DPHINKEY_GUI
+build "$app_file" "$objects/libphinkey_settings.a" -DPHINKEY_GUI
+build "${app_file}Lite" "$root/target/$target/release/libvkey_core.a"

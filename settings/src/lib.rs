@@ -1,7 +1,7 @@
 //! PhinKey's settings window, drawn by Rune on macOS and Windows. It shows and changes the settings of the
 //! running PhinKey, which owns the file.
 //!
-//! On macOS a program of its own (`main.rs`). On Windows a static library inside `PhinKeyGUI.exe`,
+//! On macOS a program of its own (`main.rs`). On Windows a static library inside `PhinKey.exe`,
 //! together with the typing core, so that both Rust parts share one standard library.
 mod agent;
 mod app_rule;
@@ -51,11 +51,11 @@ const WELCOME_HEIGHT: f64 = 690.0;
 #[cfg(windows)]
 const APP_ICON: u16 = 1;
 
-/// The C interface of the typing core, which `PhinKeyGUI.exe` links from this library.
+/// The C interface of the typing core, which `PhinKey.exe` links from this library.
 #[cfg(windows)]
 pub use vkey_core::ffi;
 
-/// Runs the window until it is closed. `PhinKeyGUI.exe` calls this.
+/// Runs the window until it is closed. `PhinKey.exe` calls this.
 #[cfg(windows)]
 #[unsafe(no_mangle)]
 pub extern "C" fn phinkey_settings_run() {
