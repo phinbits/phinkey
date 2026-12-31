@@ -56,6 +56,8 @@ if [[ $kind == native ]]; then
   macos/sign.sh $app
   codesign --verify --strict --deep $app
 else
+  # The notices of others' code and fonts, which go wherever the programs do.
+  python3 -I release/notices.py $app/Contents/Resources/THIRD-PARTY-NOTICES.txt
   # The release signs it: release/sign.sh.
   settings/build.sh mac-universal $app/Contents/MacOS/PhinKeySettings
 fi
