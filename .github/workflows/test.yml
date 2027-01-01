@@ -7,6 +7,11 @@ on:
   pull_request:
     paths-ignore: ["**.md"]
   workflow_call:
+    inputs:
+      fresh:
+        description: "Use no cache, for a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,9 +43,9 @@ jobs:
           persist-credentials: false
       - id: rust
         run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >>"$GITHUB_OUTPUT"
-      # Most of the time goes into fetching and compiling Rune. Not in a release, which trusts no cache.
+      # Most of the time goes into fetching and compiling Rune.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.workflow != 'Release'
+        if: ${{ !inputs.fresh }}
         with:
           path: |
             settings/target

@@ -71,6 +71,8 @@ jobs:
   test:
     needs: version
     uses: ./.github/workflows/test.yml
+    with:
+      fresh: true
 
   # Apart from the Mac app, so that nothing from Homebrew is installed where that is built.
   notices:
