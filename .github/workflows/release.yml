@@ -48,7 +48,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # A private repository on a free plan can't hold "release" back for approval.
-      - name: Check that a release can be approved and signed
+      - name: Check that the repository is public and has the certificate
         run: |
           [[ $PRIVATE == false ]] || { echo "::error::The repository has to be public"; exit 1; }
           [[ -f release/certificate.pem ]] || { echo "::error::release/certificate.pem is missing"; exit 1; }

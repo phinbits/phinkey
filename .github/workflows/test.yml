@@ -12,8 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-test-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run on main finishes, as only then its cache is saved for all others.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # The logic of the Windows app needs no Windows to be tested.
@@ -37,10 +38,15 @@ jobs:
           persist-credentials: false
       - id: rust
         run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >>"$GITHUB_OUTPUT"
-      # Most of the time goes into compiling Rune. Only for tests: what is released is built without it.
+      # Most of the time goes into fetching and compiling Rune. Not in a release, which trusts no cache.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.workflow != 'Release'
         with:
-          path: settings/target
+          path: |
+            settings/target
+            ~/.cargo/git/db
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
           key: settings-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('settings/Cargo.lock') }}
       - run: cargo build --release -p vkey-core
         env:
