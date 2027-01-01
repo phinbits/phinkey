@@ -4,7 +4,8 @@ name: Release
 # commits. The tag of the release is the only place that holds the version.
 #
 # By hand: run it, read the version and notes on the run's page, approve. To set up once:
-# - release/certificate.pem, the public half of the signing certificate. Without it nothing is released.
+# - A public repository, and release/certificate.pem, the public half of the signing certificate.
+#   Without them nothing is released.
 # - Environment "release": a required reviewer, main only, the secrets MAC_CERTIFICATE_P12 (base64)
 #   and MAC_CERTIFICATE_PASSWORD. Environment "tap": main only, the secret TAP_DEPLOY_KEY, a deploy
 #   key that can write only to the tap. Make both first: GitHub creates a missing one unprotected.
@@ -46,6 +47,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A private repository on a free plan can't hold "release" back for approval.
+      - name: Check that the repository is public and has the certificate
+        run: |
+          [[ $PRIVATE == false ]] || { echo "::error::The repository has to be public"; exit 1; }
+          [[ -f release/certificate.pem ]] || { echo "::error::release/certificate.pem is missing"; exit 1; }
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
       - id: version
         run: |
           version=$(.github/next-version.sh "$LEVEL" notes.md)
@@ -54,9 +62,6 @@ jobs:
           { echo "## $version"; cat notes.md; } >>"$GITHUB_STEP_SUMMARY"
         env:
           LEVEL: ${{ inputs.level }}
-      - name: Check that there is a certificate to sign with
-        if: ${{ !github.event.repository.private }}
-        run: test -f release/certificate.pem || { echo "::error::release/certificate.pem is missing"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
@@ -66,15 +71,13 @@ jobs:
   test:
     needs: version
     uses: ./.github/workflows/test.yml
-
-  test-mac:
-    needs: version
-    uses: ./.github/workflows/test-mac.yml
+    with:
+      fresh: true
 
   # Apart from the Mac app, so that nothing from Homebrew is installed where that is built.
   notices:
     needs: version
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +96,7 @@ jobs:
 
   mac:
     needs: [version, notices]
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,7 +124,7 @@ jobs:
   # On a Mac, where the build script is used and Homebrew has the compiler.
   windows:
     needs: version
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,21 +146,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  private:
-    needs: [version, test, test-mac, mac, windows]
-    if: github.event.repository.private
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - run: echo "::notice::The repository is private, so the app was built and tested, but nothing was signed or published."
-
   # Waits for approval. It builds nothing and runs no code but this repository's.
   release:
-    needs: [version, test, test-mac, mac, windows]
-    if: ${{ !github.event.repository.private }}
+    needs: [version, test, mac, windows]
     environment: release
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 20
     permissions:
       contents: write
