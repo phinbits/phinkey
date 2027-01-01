@@ -3,14 +3,16 @@ name: Test
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-linux-${{ github.ref }}
+  group: ${{ github.workflow }}-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,6 +22,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cargo test -p vkey-core
       - run: windows/test.sh
       - run: release/test.sh
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >>"$GITHUB_OUTPUT"
+      # Most of the time goes into compiling Rune. Only for tests: what is released is built without it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: settings/target
+          key: settings-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('settings/Cargo.lock') }}
+      - run: cargo build --release -p vkey-core
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+      - run: macos/test.sh
+      # Here and not on Linux, because the window is made for macOS and Windows only.
+      - run: cargo test --locked --manifest-path settings/Cargo.toml
