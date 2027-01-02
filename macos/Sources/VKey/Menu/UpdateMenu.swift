@@ -7,6 +7,7 @@ func updateItems(_ state: UpdateState) -> [MenuItem] {
     case .installing(let version): [MenuItem(title: "Đang tải bản \(version)…", enabled: false)]
     case .ready(let version):
         [MenuItem(title: "Khởi động lại để cập nhật \(version)", command: .restartUpdate)]
+    case .restarting: [MenuItem(title: "Đang khởi động lại…", enabled: false)]
     case .installFailed: [MenuItem(title: "Chưa cập nhật được…", command: .showUpdate)]
     }
 }

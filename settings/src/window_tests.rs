@@ -237,8 +237,13 @@ const UPDATE_CASES: &[UpdateCase] = &[
     ),
     (
         "ready",
-        Some("Bản 0.2.0 đã sẵn sàng"),
+        Some("Bản 0.2.0 đã sẵn sàng, sẽ tự cài khi đóng cửa sổ này."),
         &[("Khởi động lại", Some("restart_update"))],
+    ),
+    (
+        "restarting",
+        Some("Đang khởi động lại…"),
+        &[("Khởi động lại", None)],
     ),
     (
         "install_failed",

@@ -109,8 +109,6 @@ private final class World {
     /// Sees each wait for a pause.
     var onWait: () -> Void = {}
     var time: TimeInterval = 100
-    /// How long each request takes, and whether a key is pressed meanwhile.
-    var delay: TimeInterval = 0
     var sinceKey: TimeInterval = 1000
     var sinceClick: TimeInterval = 1000
     var logged: [String] = []
@@ -137,7 +135,6 @@ private final class World {
                 for url in urls {
                     requests.append(url.absoluteString)
                     onGet(url)
-                    time += delay
                     guard let file = files[url.absoluteString], file.count <= limit else {
                         return .failure(.init(step: "\(url.lastPathComponent): not there"))
                     }
@@ -590,6 +587,8 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     #expect(titles(.cannotReplace("0.3.0")) == ["Cập nhật lên 0.3.0…"])
     #expect(titles(.installing("0.3.0")) == ["Đang tải bản 0.3.0…"])
     #expect(titles(.ready("0.3.0")) == ["Khởi động lại để cập nhật 0.3.0"])
+    #expect(titles(.restarting("0.3.0")) == ["Đang khởi động lại…"])
+    #expect(updateItems(.restarting("0.3.0")).allSatisfy { !$0.enabled })
     #expect(titles(.installFailed("0.3.0")) == ["Chưa cập nhật được…"])
     #expect(updateItems(.checking).allSatisfy { !$0.enabled })
     #expect(updateItems(.installing("0.3.0")).allSatisfy { !$0.enabled })
@@ -598,6 +597,7 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
 
 @Test func theSettingsWindowIsToldTheStateAndTheNewerVersion() {
     #expect(UpdateState.checkFailed.report == ["state": "check_failed"])
+    #expect(UpdateState.restarting("0.3.0").report == ["state": "restarting", "version": "0.3.0"])
     #expect(UpdateState.installFailed("0.3.0").report == ["state": "install_failed", "version": "0.3.0"])
     #expect(UpdateState.cannotReplace("0.3.0").report == ["state": "cannot_replace", "version": "0.3.0"])
 }
@@ -636,6 +636,24 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     try world.publish(list("0.2.0"), by: scratch)
     updater.check(asked: true)
     #expect(seen.last == .latest && seen.count == 3)
+}
+
+@Test func aFailedLookAfterAnAnswerDoesntBringTheNextOneForward() throws {
+    let scratch = try Scratch()
+    let world = World()
+    try world.publish(list("0.2.0"), by: scratch)
+    let updater = try world.updater(scratch, app: scratch.folder)
+    let hourPassed = try #require(world.timers.last).1
+    updater.automatic = true
+    world.files = [:]
+    updater.check(asked: true)
+    let asked = world.requests.count
+    world.time += 60 * 60
+    hourPassed()
+    #expect(world.requests.count == asked)
+    world.time += 23 * 60 * 60 + 1
+    hourPassed()
+    #expect(world.requests.count > asked)
 }
 
 /// An updater with 0.3.0 found, ready to install it over 0.2.0.
@@ -704,7 +722,10 @@ private func found030(_ scratch: Scratch, _ world: World) throws -> (Updater, in
     world.onWait = {
         waits += 1
         #expect(version(of: installed) == "0.2.0")
-        if waits == 3 { updater.restartNow() }
+        if waits == 3 {
+            updater.restartNow()
+            #expect(updater.state == .restarting("0.3.0"))
+        }
     }
     updater.install()
     #expect(waits == 3 && world.restarts == 1 && world.restartAsked)

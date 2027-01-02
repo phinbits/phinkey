@@ -43,6 +43,7 @@
 #define S_UPDATE_TO W("Cập nhật lên %1...")
 #define S_UPDATING W("Đang tải bản %1...")
 #define S_UPDATE_RESTART W("Khởi động lại để cập nhật %1")
+#define S_UPDATE_RESTARTING W("Đang khởi động lại...")
 #define S_UPDATE_FAILED W("Chưa cập nhật được...")
 #define S_STRANDED W("Không đưa được chương trình về chỗ cũ nên chưa cập nhật được. Bản đang dùng là tệp \"%1\" trong cùng thư mục, hãy mở tệp đó.")
 #define S_BOX_LATEST W("Bạn đang dùng bản mới nhất (%1).")

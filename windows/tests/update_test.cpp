@@ -633,6 +633,9 @@ void the_settings_window_is_told_the_state_and_the_newer_version() {
   CHECK(update_json(updates) == R"({"state":"installing","version":"0.3.0"})");
   updates.installed(Installed::Done, {}, now);
   CHECK(update_json(updates) == R"({"state":"ready","version":"0.3.0"})");
+  CHECK(updates.begin_restart() && !updates.begin_restart());
+  CHECK(update_json(updates) == R"({"state":"restarting","version":"0.3.0"})");
+  CHECK(!updates.begin_check(now, true) && !updates.begin_install());
   updates.installed(Installed::Failed, {}, now);
   CHECK(update_json(updates) == R"({"state":"install_failed","version":"0.3.0"})");
   updates.installed(Installed::NotWritable, {}, now);
@@ -644,7 +647,7 @@ void a_box_says_where_the_update_is_and_offers_what_can_be_done() {
     return update_box({.update = state, .new_version = "0.3.0", .version = "0.2.0"});
   };
   for (const UpdateState silent : {UpdateState::Off, UpdateState::Idle, UpdateState::Checking,
-                                   UpdateState::Installing}) {
+                                   UpdateState::Installing, UpdateState::Restarting}) {
     CHECK(!box(silent));
   }
   CHECK(box(UpdateState::Latest)->text == L"Bạn đang dùng bản mới nhất (0.2.0).");
@@ -707,6 +710,7 @@ void the_menu_says_where_the_update_is() {
   CHECK(!find(menu(UpdateState::Installing), L"Đang tải bản 0.3.0...")->enabled);
   CHECK(find(menu(UpdateState::Ready), L"Khởi động lại để cập nhật 0.3.0")->command ==
         kMenuRestartUpdate);
+  CHECK(!find(menu(UpdateState::Restarting), S_UPDATE_RESTARTING)->enabled);
   CHECK(find(menu(UpdateState::InstallFailed), S_UPDATE_FAILED)->command == kMenuShowUpdate);
 }
 

@@ -1,8 +1,8 @@
 /// Where an update is. The menu, the icon and the settings window each show it.
 enum UpdateState: Equatable {
     case idle, checking, latest, checkFailed
-    /// `ready` is downloaded and waits to take our place.
-    case available(String), installing(String), ready(String), installFailed(String)
+    /// `ready` is downloaded and waits to take our place, `restarting` does so because the user asked.
+    case available(String), installing(String), ready(String), restarting(String), installFailed(String)
     /// The app can't be replaced where it is, so the new version has to be downloaded by hand.
     case cannotReplace(String)
 
@@ -11,7 +11,7 @@ enum UpdateState: Equatable {
         switch self {
         case .idle, .checking, .latest, .checkFailed: nil
         case .available(let version), .installing(let version), .ready(let version),
-            .installFailed(let version), .cannotReplace(let version):
+            .restarting(let version), .installFailed(let version), .cannotReplace(let version):
             version
         }
     }
@@ -27,6 +27,7 @@ enum UpdateState: Equatable {
             case .available: "available"
             case .installing: "installing"
             case .ready: "ready"
+            case .restarting: "restarting"
             case .installFailed: "install_failed"
             case .cannotReplace: "cannot_replace"
             }

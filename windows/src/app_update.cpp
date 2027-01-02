@@ -69,10 +69,8 @@ void App::update_checked(LPARAM data) {
   if (!result->problem.empty()) log_.write("update check failed: " + result->problem);
   updates_.checked(*result, Date::clock::now());
   refresh_tray();
-  const UpdateState state = updates_.state();
   // An install that began meanwhile says its own.
-  const bool answers = state != UpdateState::Installing && state != UpdateState::Ready;
-  if (!kHasWindow && updates_.asked() && answers) teller_.tell();
+  if (!kHasWindow && updates_.asked() && !updates_.is_installing()) teller_.tell();
 }
 
 void App::install_offer() {
@@ -106,7 +104,7 @@ void App::update_prepared(LPARAM data) {
 }
 
 void App::restart_update() {
-  if (updates_.state() != UpdateState::Ready) return;
+  if (!updates_.begin_restart()) return;
   KillTimer(window_, kRestartTimer);
   handover_.ask();
   hand_over();
@@ -181,8 +179,6 @@ UpdateTeller::Ports App::teller_ports() {
 }
 
 std::optional<UpdateBox> App::update_box_now() const {
-  // A restart that was asked for is under way: nothing is left to ask.
-  if (updates_.state() == UpdateState::Ready && handover_.asked()) return std::nullopt;
   return update_box(update_menu_state());
 }
 

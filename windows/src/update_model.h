@@ -26,7 +26,8 @@ struct CheckResult {
 enum class Installed { Done, NotWritable, Failed, NothingNewer, Stranded };
 
 // Off in a program that can't be updated: the menu then says nothing about it.
-// Ready: downloaded, and waiting to take our place. CannotReplace: we can't write where we are.
+// Ready: downloaded, and waiting to take our place. Restarting: doing so because the user
+// asked. CannotReplace: we can't write where we are.
 enum class UpdateState {
   Off,
   Idle,
@@ -36,6 +37,7 @@ enum class UpdateState {
   Available,
   Installing,
   Ready,
+  Restarting,
   InstallFailed,
   CannotReplace
 };
@@ -77,6 +79,11 @@ class Updates {
   const Offer &offer() const { return offer_; }
   // Whether the user asked for the look that is running or ran last.
   bool asked() const { return asked_; }
+  // From the start of the download until we quit for it.
+  bool is_installing() const {
+    return state_ == UpdateState::Installing || state_ == UpdateState::Ready ||
+           state_ == UpdateState::Restarting;
+  }
 
   // Returns whether to look now, without having been asked: a day after the last answer, and after
   // a look without one no sooner than about an hour later.
@@ -85,6 +92,7 @@ class Updates {
   // for one asked during it.
   bool begin_check(Date now, bool asked);
   bool begin_install();
+  bool begin_restart();
   void checked(const CheckResult &result, Date now);
   // offer is what the install found on offer, if it found anything.
   void installed(Installed result, const Offer &offer, Date now);
@@ -93,9 +101,6 @@ class Updates {
 
  private:
   bool has_offer() const;
-  bool is_installing() const {
-    return state_ == UpdateState::Installing || state_ == UpdateState::Ready;
-  }
   std::optional<Date> last_answer() const;
   void write_stamp() const;
 

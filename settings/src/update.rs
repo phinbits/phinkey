@@ -20,6 +20,7 @@ pub enum Update {
     Available(String),
     Installing(String),
     Ready(String),
+    Restarting,
     InstallFailed,
     CannotReplace,
 }
@@ -40,6 +41,7 @@ impl Update {
             Some("available") => Update::Available(version()?),
             Some("installing") => Update::Installing(version()?),
             Some("ready") => Update::Ready(version()?),
+            Some("restarting") => Update::Restarting,
             Some("install_failed") => Update::InstallFailed,
             Some("cannot_replace") => Update::CannotReplace,
             _ => return Err(unreadable()),
@@ -55,7 +57,10 @@ impl Update {
             Update::CheckFailed => "Chưa kiểm tra được".into(),
             Update::Available(version) => format!("Có bản {version}"),
             Update::Installing(version) => format!("Đang tải bản {version}…"),
-            Update::Ready(version) => format!("Bản {version} đã sẵn sàng"),
+            Update::Ready(version) => {
+                format!("Bản {version} đã sẵn sàng, sẽ tự cài khi đóng cửa sổ này.")
+            }
+            Update::Restarting => "Đang khởi động lại…".into(),
             Update::InstallFailed => "Chưa cập nhật được".into(),
             Update::CannotReplace => {
                 "Không thay được ứng dụng ở chỗ hiện tại. Hãy tải bản mới về.".into()
@@ -81,6 +86,7 @@ impl Update {
             ],
             Update::Installing(_) => vec![busy("Cập nhật", true)],
             Update::Ready(_) => vec![ask("Khởi động lại", true, "restart_update")],
+            Update::Restarting => vec![busy("Khởi động lại", true)],
             Update::InstallFailed => vec![
                 ask("Mở trang tải về", false, "open_releases"),
                 ask("Thử lại", true, "install_update"),
@@ -109,6 +115,7 @@ fn status(state: &State, look: &Look) -> El {
         .grow(1.0)
         .min_w(0.0)
         .flex_basis(0.0)
+        .role("status")
         .child(line(name.trim_end().to_owned(), look.text))
         .children(told.map(|told| line(told, look.quiet)));
     let buttons = state.update.as_ref().map(|update| update.buttons(look));
@@ -118,7 +125,6 @@ fn status(state: &State, look: &Look) -> El {
         .px(INSET)
         .gap(NEAR)
         .center_y()
-        .role("status")
         .child(words)
         .children(buttons.into_iter().flatten())
 }

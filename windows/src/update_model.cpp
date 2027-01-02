@@ -54,6 +54,8 @@ const char *state_name(UpdateState state) {
       return "installing";
     case UpdateState::Ready:
       return "ready";
+    case UpdateState::Restarting:
+      return "restarting";
     case UpdateState::InstallFailed:
       return "install_failed";
     case UpdateState::CannotReplace:
@@ -170,6 +172,12 @@ void Updates::checked(const CheckResult &result, Date now) {
 bool Updates::begin_install() {
   if (!has_offer()) return false;
   state_ = UpdateState::Installing;
+  return true;
+}
+
+bool Updates::begin_restart() {
+  if (state_ != UpdateState::Ready) return false;
+  state_ = UpdateState::Restarting;
   return true;
 }
 

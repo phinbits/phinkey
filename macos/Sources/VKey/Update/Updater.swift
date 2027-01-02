@@ -124,7 +124,7 @@ final class Updater {
     }
 
     private var isDue: Bool {
-        if let failedTry { return isOver(Updater.retry, since: failedTry) }
+        if let failedTry, !isOver(Updater.retry, since: failedTry) { return false }
         guard let last = lastAnswer ?? stamped else { return true }
         return isOver(Updater.day, since: last)
     }
@@ -150,7 +150,7 @@ final class Updater {
 
     private var isInstalling: Bool {
         switch current {
-        case .installing, .ready: true
+        case .installing, .ready, .restarting: true
         default: false
         }
     }
@@ -266,7 +266,8 @@ final class Updater {
     /// Restarts into the version that is ready, without waiting for a pause or a closed window.
     func restartNow() {
         // The wait that is under way sees it.
-        if case .ready = current { restartAsked = true }
+        guard case .ready(let version) = current else { return }
+        (restartAsked, current) = (true, .restarting(version))
     }
 
     /// A restart in the middle of a word would leave its letters as typed, and one under an open

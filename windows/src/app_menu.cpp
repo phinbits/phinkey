@@ -40,9 +40,13 @@ void App::refresh_tray() {
     const std::string method = method_in(core_, narrow(front.name)).name;
     tip = fill(S_TIP_VIETNAMESE, method == "telex" ? S_MENU_TELEX : S_MENU_VNI);
   }
-  if (front.above_us) tip = fill(S_TIP_BLOCKED, shown_name(front));
   const std::string &newer = updates_.offer().version;
-  if (!newer.empty()) tip += fill(S_TIP_NEWER, widen(newer));
+  // Windows cuts a long tip, and a warning with the name of an app leaves no room for both.
+  if (front.above_us) {
+    tip = fill(S_TIP_BLOCKED, shown_name(front));
+  } else if (!newer.empty()) {
+    tip += fill(S_TIP_NEWER, widen(newer));
+  }
   // A warning matters more than news.
   const Badge badge = front.above_us ? Badge::Warning : newer.empty() ? Badge::None : Badge::Newer;
   if (!tray_->show(icons_.get(vietnamese, badge), tip)) {

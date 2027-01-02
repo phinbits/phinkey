@@ -49,6 +49,9 @@ void add_update(std::vector<MenuItem> &items, const MenuState &state) {
     case UpdateState::Ready:
       items.push_back({.text = fill(S_UPDATE_RESTART, version), .command = kMenuRestartUpdate});
       return;
+    case UpdateState::Restarting:
+      items.push_back({.text = S_UPDATE_RESTARTING, .enabled = false});
+      return;
     case UpdateState::InstallFailed:
       items.push_back(command(S_UPDATE_FAILED, kMenuShowUpdate));
   }
@@ -103,6 +106,7 @@ std::optional<UpdateBox> update_box(const MenuState &state) {
     case UpdateState::Idle:
     case UpdateState::Checking:
     case UpdateState::Installing:
+    case UpdateState::Restarting:
       break;
   }
   return std::nullopt;
