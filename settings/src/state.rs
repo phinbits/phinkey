@@ -11,6 +11,7 @@ use crate::icon_editor::{self, IconEditor};
 use crate::macros::{self, Macros};
 use crate::platform::Platform;
 use crate::shortcut::{Recorder, Step};
+use crate::update::Update;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
@@ -56,7 +57,10 @@ pub struct State {
     pub problem: String,
     pub is_trusted: bool,
     pub has_log: bool,
-    pub can_update: bool,
+    /// The version of PhinKey that runs.
+    pub version: String,
+    /// Nothing in a build that can't update itself.
+    pub update: Option<Update>,
     pub is_first_start: bool,
     pub message: Option<Message>,
     pub waiting: Option<Waiting>,
@@ -70,13 +74,18 @@ impl State {
             return State::sample();
         }
         let mut state = State::empty();
+        let mut is_updated = false;
         for argument in std::env::args() {
             if let Some(tab) = argument.strip_prefix("--tab=").and_then(Tab::named) {
                 state.tab = tab;
             }
             state.is_first_start |= argument == "--welcome";
+            is_updated |= argument == "--updated";
         }
         state.take(agent::read());
+        if is_updated {
+            state.tell_updated();
+        }
         apps::learn(&mut state);
         state
     }
@@ -93,7 +102,8 @@ impl State {
             problem: String::new(),
             is_trusted: true,
             has_log: false,
-            can_update: false,
+            version: String::new(),
+            update: None,
             is_first_start: false,
             message: None,
             waiting: None,
@@ -116,6 +126,8 @@ impl State {
             "icon": crate::icons::presets(Platform::Mac)[0].json()});
         State {
             settings,
+            version: "0.1.0".into(),
+            update: Some(Update::Idle),
             ..State::empty()
         }
     }
@@ -156,21 +168,13 @@ impl State {
         }
         let changed = wanted.is_some()
             || read.settings != self.settings
-            || (
-                &read.problem,
-                read.is_trusted,
-                read.has_log,
-                read.can_update,
-            ) != (
-                &self.problem,
-                self.is_trusted,
-                self.has_log,
-                self.can_update,
-            );
+            || (&read.problem, read.is_trusted, read.has_log)
+                != (&self.problem, self.is_trusted, self.has_log)
+            || (&read.version, &read.update) != (&self.version, &self.update);
         let has_new_icon = read.settings["icon"] != self.settings["icon"];
         (self.settings, self.problem) = (read.settings, read.problem);
         (self.is_trusted, self.has_log) = (read.is_trusted, read.has_log);
-        self.can_update = read.can_update;
+        (self.version, self.update) = (read.version, read.update);
         // From a tile, the menu or an import.
         if has_new_icon {
             icon_editor::fill(self);
@@ -194,6 +198,13 @@ impl State {
             text: text.into(),
             is_problem: false,
         });
+    }
+
+    /// After a restart into a newer version. Nothing is said when PhinKey gave no version.
+    pub fn tell_updated(&mut self) {
+        if !self.version.is_empty() {
+            self.tell(format!("Đã cập nhật lên {}.", self.version));
+        }
     }
 
     pub fn fail(&mut self, text: impl Into<String>) {
@@ -243,6 +254,16 @@ impl State {
         let done = agent::set(path, &value);
         self.take(agent::read());
         done.map_err(|problem| self.fail(problem)).is_ok()
+    }
+
+    /// Something for PhinKey to do, whose outcome shows in its status.
+    pub fn command(&mut self, command: &str) {
+        self.message = None;
+        let done = agent::ask(command, &Value::Null);
+        self.take(agent::read());
+        if let Err(problem) = done {
+            self.fail(problem);
+        }
     }
 
     pub fn import_macros(&mut self, text: &str) -> Result<u64, String> {

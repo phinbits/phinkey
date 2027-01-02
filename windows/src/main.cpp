@@ -9,6 +9,7 @@
 #include <shlobj.h>
 
 #include <filesystem>
+#include <optional>
 
 #ifdef PHINKEY_GUI
 // The settings window, from settings/src/lib.rs.
@@ -85,6 +86,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
   }
 #endif
   const bool replacing = std::wstring_view(arguments) == L"--replace";
+  // Before the wait: see AskedRestart.
+  std::optional<AskedRestart> asked;
+  if (replacing) asked.emplace();
   SingleInstance instance;
   bool took_over = false;
   // --replace is for a copy that is about to quit. After an update that waits until the user has
@@ -97,6 +101,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
     if (!take_over(instance)) return 0;
     took_over = true;
   }
+  const bool updated = asked && asked->is_set();
+  // Kept, it would still be set for the copy that replaces us one day.
+  asked.reset();
   const Com com;
   const std::wstring path = settings_path();
   if (path.empty()) {
@@ -107,5 +114,5 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
   std::error_code ignored;
   const bool has_settings = std::filesystem::exists(path, ignored);
   App app(path);
-  return app.run(start_window({arguments, kHasWindow, has_settings, took_over}));
+  return app.run(start_window({arguments, kHasWindow, has_settings, took_over, updated}));
 }

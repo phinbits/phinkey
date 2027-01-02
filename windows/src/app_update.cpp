@@ -4,6 +4,8 @@
 #include "edition.h"
 #include "explorer.h"
 #include "process_info.h"
+#include "settings_model.h"
+#include "single_instance.h"
 #include "strings.h"
 #include "update_windows.h"
 
@@ -48,7 +50,6 @@ struct Swap {
 std::shared_ptr<Swap> make_swap() { return std::make_shared<Swap>(); }
 
 void App::look_for_update(bool asked) {
-  if (asked) note_asked();
   if (!updates_.begin_check(Date::clock::now(), asked)) return;
   std::thread([window = window_] {
     auto result = std::make_unique<CheckResult>(
@@ -59,32 +60,21 @@ void App::look_for_update(bool asked) {
   }).detach();
 }
 
+void App::look_if_due() {
+  if (updates_.is_due(Date::clock::now(), read_flag(core_, "check_updates"))) look_for_update(false);
+}
+
 void App::update_checked(LPARAM data) {
   const std::unique_ptr<CheckResult> result(reinterpret_cast<CheckResult *>(data));
   if (!result->problem.empty()) log_.write("update check failed: " + result->problem);
   updates_.checked(*result, Date::clock::now());
-  const UpdateState state = updates_.state();
-  if (state != UpdateState::Installing && state != UpdateState::Ready) {
-    show_menu_again(updates_.asked());
-  }
-}
-
-void App::note_asked() {
-  asked_at_ = GetTickCount64();
-  router_.forget_input();
-}
-
-void App::show_menu_again(bool asked) {
-  // The hooks hear nothing of a program above us, so there we can't tell.
-  const bool input = router_.input_seen() || foreground_.front().above_us;
-  if (!opens_menu_again(asked, GetTickCount64() - asked_at_, input)) return;
-  // Without the foreground the menu would not close on a click elsewhere.
-  if (!menu_open_ && SetForegroundWindow(window_)) open_menu(menu_at_);
+  refresh_tray();
+  // An install that began meanwhile says its own.
+  if (!kHasWindow && updates_.asked() && !updates_.is_installing()) teller_.tell();
 }
 
 void App::install_offer() {
   if (!updates_.begin_install()) return;
-  note_asked();
   save();
   std::thread([window = window_, swap = swap_, program = own_path()] {
     auto install = std::make_unique<Install>(prepare_update(
@@ -99,25 +89,29 @@ void App::update_prepared(LPARAM data) {
   const std::unique_ptr<Install> install(reinterpret_cast<Install *>(data));
   if (!install->problem.empty()) log_.write("update failed: " + install->problem);
   updates_.installed(install->result, install->offer, Date::clock::now());
-  switch (install->result) {
-    case Installed::Done:
-      fresh_ = install->fresh;
-      handover_.begin(GetTickCount64());
-      router_.forget_input();
-      SetTimer(window_, kRestartTimer, kRestartPollMs, nullptr);
-      return;
-    case Installed::NotWritable:
-      return open_releases();
-    case Installed::Stranded:
-      return show_problem(
-          nullptr, fill(S_STRANDED, kept_program(own_path()).filename().wstring()));
-    case Installed::Failed:
-    case Installed::NothingNewer:
-      return show_menu_again(true);
+  refresh_tray();
+  if (install->result == Installed::Stranded) {
+    return show_problem(nullptr, fill(S_STRANDED, kept_program(own_path()).filename().wstring()));
   }
+  if (install->result == Installed::Done) {
+    fresh_ = install->fresh;
+    handover_.begin(GetTickCount64());
+    router_.forget_input();
+    // PhinKeyLite.exe asks below, and a no there means that nothing is swapped by itself.
+    if (kHasWindow) SetTimer(window_, kRestartTimer, kRestartPollMs, nullptr);
+  }
+  if (!kHasWindow) teller_.tell();
 }
 
-// Nothing of the running program is touched before a pause, and we quit only in one.
+void App::restart_update() {
+  if (!updates_.begin_restart()) return;
+  KillTimer(window_, kRestartTimer);
+  handover_.ask();
+  hand_over();
+}
+
+// Unless the user asked, nothing of the running program is touched before a pause, and we quit only
+// in one.
 void App::hand_over() {
   const bool input = router_.input_seen();
   router_.forget_input();
@@ -128,6 +122,7 @@ void App::hand_over() {
     case Handover::Step::Swap:
       return swap_program();
     case Handover::Step::Quit:
+      if (handover_.asked()) AskedRestart::set();
       restarting_ = true;
       DestroyWindow(window_);
   }
@@ -152,7 +147,15 @@ void App::update_swapped(LPARAM data) {
   const std::unique_ptr<std::string> problem(reinterpret_cast<std::string *>(data));
   if (!problem->empty()) {
     log_.write("update failed: " + *problem);
+    // A click during the swap may have set it again.
+    KillTimer(window_, kRestartTimer);
     updates_.installed(Installed::Failed, {}, Date::clock::now());
+    if (!kHasWindow) {
+      teller_.tell();
+    } else if (handover_.asked()) {
+      // The menu that was chosen from is gone: the window says what happened.
+      show_settings("system");
+    }
     return;
   }
   handover_.swapped(GetTickCount64());
@@ -160,6 +163,48 @@ void App::update_swapped(LPARAM data) {
 }
 
 bool App::is_busy() const { return menu_open_ || settings_.is_open() || shows_window(); }
+
+MenuState App::update_menu_state() const {
+  MenuState state;
+  state.update = updates_.state();
+  state.new_version = updates_.offer().version;
+  state.version = APP_VERSION;
+  return state;
+}
+
+UpdateTeller::Ports App::teller_ports() {
+  return {[this] { return update_box_now(); }, [this] { return menu_open_ || !tray_; },
+          [this](const UpdateBox &box) { return ask(box); },
+          [this](UpdateAction action) { act_on_update(action); }};
+}
+
+std::optional<UpdateBox> App::update_box_now() const {
+  return update_box(update_menu_state());
+}
+
+// OK and Cancel, as their buttons have no letter that typing could press. Cancel is the default, as
+// a box that comes after a download may meet someone typing.
+bool App::ask(const UpdateBox &box) {
+  const UINT kind = box.yes == UpdateAction::None
+                        ? MB_OK | MB_ICONINFORMATION
+                        : MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2;
+  return MessageBoxW(nullptr, box.text.c_str(), S_APP, kind | MB_SETFOREGROUND) == IDOK;
+}
+
+void App::act_on_update(UpdateAction action) {
+  // Quit may have been chosen while the box waited.
+  if (!tray_) return;
+  switch (action) {
+    case UpdateAction::None:
+      return;
+    case UpdateAction::Install:
+      return install_offer();
+    case UpdateAction::Restart:
+      return restart_update();
+    case UpdateAction::OpenReleases:
+      return open_releases();
+  }
+}
 
 // Waits out a swap under way and lets no other start. A new program that is already waiting for us
 // must not take our place when the user quit for some other reason than the update.

@@ -24,6 +24,7 @@ constexpr UINT kLanguageSwitched = WM_APP + 6;
 constexpr UINT_PTR kSaveTimer = 1;
 constexpr UINT kSaveAfterMs = 3000;
 constexpr UINT kSaveRetryMs = 30000;
+constexpr UINT kUpdateTimerMs = 3600000;
 constexpr int kRemoveTries = 20;
 constexpr DWORD kRemovePollMs = 100;
 
@@ -45,6 +46,7 @@ App::App(const std::wstring &settings_path)
       icons_(core_),
       updates_(can_update(),
                std::filesystem::path(settings_path).parent_path() / L"update-checked", APP_VERSION),
+      teller_(teller_ports()),
       swap_(make_swap()),
       queue_({[this](auto events) { send(events); }, [](uint32_t ms) { Sleep(ms); },
               front_window}),
@@ -82,7 +84,9 @@ int App::run(StartWindow window) {
   }
   start();
   // Quit may have been chosen while a message waited.
-  if (window != StartWindow::None && tray_) show_settings({}, window == StartWindow::Welcome);
+  if (window != StartWindow::None && tray_) {
+    show_settings(window == StartWindow::Updated ? "system" : "", window);
+  }
   MSG message;
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
     TranslateMessage(&message);
@@ -141,6 +145,8 @@ void App::start() {
     tray_->notify(fill(S_OTHER_KEYBOARD, other));
   }
   if (hook_problem.empty()) remove_old_program();
+  look_if_due();
+  SetTimer(window_, kUpdateTimer, kUpdateTimerMs, nullptr);
 }
 
 // Writes the file when there is none, so that the next start is no longer the first.
@@ -216,6 +222,12 @@ LRESULT App::handle(UINT message, WPARAM wide, LPARAM data) {
     case kUpdateSwapped:
       update_swapped(data);
       return 0;
+    case kRestartAsked:
+      restart_update();
+      return 0;
+    case kReleasesAsked:
+      open_releases();
+      return 0;
     case kInputRefused:
       tray_->notify(S_INPUT_REFUSED);
       return 0;
@@ -282,12 +294,17 @@ void App::on_timer(WPARAM timer) {
   if (timer == kRecordingTimer) router_.set_paused(false);
   if (timer == kMacroTimer) load_macro_file();
   if (timer == kRestartTimer) hand_over();
+  if (timer == kUpdateTimer) {
+    SetTimer(window_, kUpdateTimer, kUpdateTimerMs, nullptr);
+    look_if_due();
+  }
 }
 
 void App::settings_changed() {
   log_.enable(read_flag(core_, "debug_log"));
   icons_.follow_taskbar();
   state_changed();
+  look_if_due();  // it may have just been switched on
 }
 
 // Only for a switch by the user: changing apps makes no sound.

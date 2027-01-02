@@ -17,7 +17,7 @@ final class Tray: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private var isMenuOpen = false
     private var clicks: IconClicks!
-    private var icons: (vietnamese: NSImage, english: NSImage)?
+    private var icons: TrayIcons?
 
     init(core: Core, apps: AppTracker, health: Health, updater: Updater?, actions: TrayActions) {
         (self.core, self.apps, self.health, self.updater) = (core, apps, health, updater)
@@ -29,17 +29,9 @@ final class Tray: NSObject, NSMenuDelegate {
         // Only VoiceOver and the keyboard still press the button itself.
         item.button?.target = self
         item.button?.action = #selector(pressed)
-        updater?.showMenu = { [weak self] in self?.showMenuAgain() }
+        updater?.changed = { [weak self] in self?.refresh() }
         updater?.isBusy = { [weak self] in
             self?.isMenuOpen == true || NSApp.modalWindow != nil || SettingsProcess.isOpen
-        }
-    }
-
-    private func showMenuAgain() {
-        // Not from the main queue, which would stand still while the menu is open.
-        RunLoop.main.perform { [weak self] in
-            guard let self, !isMenuOpen, NSApp.modalWindow == nil else { return }
-            clicks.open(menu)
         }
     }
 
@@ -61,7 +53,7 @@ final class Tray: NSObject, NSMenuDelegate {
         let draw = { [core] mode, vietnamese in
             IconRenderer.barIcon(IconStyle(core.get(["icon", mode])), vietnamese: vietnamese)
         }
-        icons = (draw("vietnamese", true), draw("english", false))
+        icons = TrayIcons(vietnamese: draw("vietnamese", true), english: draw("english", false))
         refresh()
     }
 
@@ -77,9 +69,21 @@ final class Tray: NSObject, NSMenuDelegate {
     func refresh() {
         guard let button = item.button else { return }
         let vietnamese = core.vietnamese
-        let icon = vietnamese ? icons?.vietnamese : icons?.english
-        button.image = badge.flatMap { badge in icon.map { IconRenderer.badged($0, badge) } } ?? icon
-        button.toolTip = health.state.explanation ?? (vietnamese ? "\(appName): Tiếng Việt. Bấm chuột phải để mở menu" : "\(appName): Tiếng Anh. Bấm chuột phải để mở menu")
+        let newer = updater?.state.newer
+        // Only on the picture: a click goes by `badge`, so a newer version changes nothing there.
+        let mark = Tray.mark(badge, newer: newer)
+        button.image = icons?.picture(vietnamese: vietnamese, mark: mark)
+        let usual = "\(appName): \(vietnamese ? "Tiếng Việt" : "Tiếng Anh"). Bấm chuột phải để mở menu"
+        button.toolTip = Tray.tooltip(health.state.explanation ?? usual, newer: newer)
+    }
+
+    /// Why typing doesn't work matters more than a newer version.
+    static func mark(_ badge: IconRenderer.Badge?, newer: String?) -> IconRenderer.Badge? {
+        badge ?? (newer == nil ? nil : .update)
+    }
+
+    static func tooltip(_ text: String, newer: String?) -> String {
+        newer.map { "\(text)\nCó bản \($0)" } ?? text
     }
 
     // MARK: Menu
@@ -89,8 +93,6 @@ final class Tray: NSObject, NSMenuDelegate {
         addProblems(to: menu)
         let settings = MenuSettings(core)
         menu.add(trayMenu(settings, menuState)) { [runner] in runner.run($0) }
-        // After the menu is made, so that it says nothing about a look nobody asked for.
-        updater?.menuShown(automatic: settings.flag("check_updates"))
     }
 
     private var menuState: MenuState {

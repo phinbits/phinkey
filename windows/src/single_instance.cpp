@@ -1,6 +1,9 @@
 #include "single_instance.h"
 
 namespace vkey {
+namespace {
+constexpr const wchar_t *kAskedRestart = L"Local\\VKey.AskedRestart";
+}  // namespace
 
 SingleInstance::SingleInstance()
     : mutex_(CreateMutexW(nullptr, FALSE, L"Local\\VKey.SingleInstance")) {}
@@ -19,6 +22,17 @@ bool SingleInstance::wait(DWORD wait_ms) {
 
 SingleInstance::~SingleInstance() {
   if (owned_) ReleaseMutex(mutex_.get());
+}
+
+AskedRestart::AskedRestart() : event_(CreateEventW(nullptr, TRUE, FALSE, kAskedRestart)) {}
+
+bool AskedRestart::is_set() const {
+  return event_ && WaitForSingleObject(event_.get(), 0) == WAIT_OBJECT_0;
+}
+
+void AskedRestart::set() {
+  const Handle event(OpenEventW(EVENT_MODIFY_STATE, FALSE, kAskedRestart));
+  if (event) SetEvent(event.get());
 }
 
 }  // namespace vkey

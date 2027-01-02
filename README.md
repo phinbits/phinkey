@@ -14,7 +14,7 @@
 - **Gõ tắt:** nhập được file gõ tắt của EVKey, UniKey.
 - **Chuyển Việt/Anh:** bấm Ctrl+Shift hoặc biểu tượng PhinKey.
 - **Riêng tư:** không ghi lại nội dung bạn gõ; chỉ kết nối mạng để kiểm tra và tải bản mới.
-- **Cập nhật:** chọn "Kiểm tra bản mới" trong menu, hoặc bật "Tự kiểm tra bản mới" (mặc định tắt).
+- **Cập nhật:** chọn "Kiểm tra bản mới" trong menu, hoặc bật "Tự kiểm tra bản mới" để kiểm tra mỗi ngày một lần (mặc định tắt). Có bản mới thì biểu tượng hiện một chấm nhỏ. Tải xong, bấm "Khởi động lại" để dùng ngay.
 - **Biểu tượng theo ý bạn:** chọn kiểu có sẵn, gõ chữ, hoặc dùng ảnh của riêng bạn (kể cả SVG).
 
 <p align="center"><img src="docs/images/icons.png" width="561" alt="Vài biểu tượng mẫu trên thanh sáng và thanh tối"></p>

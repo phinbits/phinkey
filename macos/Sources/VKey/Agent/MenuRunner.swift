@@ -19,9 +19,11 @@ struct MenuRunner {
         case .importSettings: RunLoop.main.perform { Backup.restore(core, then: actions.settingsChanged) }
         case .showLog: Log.reveal()
         case .quit: NSApp.terminate(nil)
-        case .checkUpdate: updater?.check(asked: true)
-        case .installUpdate: updater?.install()
-        case .openReleases: updater?.openReleases()
+        case .checkUpdate:
+            SettingsProcess.show(.system)
+            updater?.check(asked: true)
+        case .showUpdate: SettingsProcess.show(.system)
+        case .restartUpdate: updater?.restartNow()
         }
     }
 

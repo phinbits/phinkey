@@ -4,7 +4,7 @@ import AppKit
 /// Windows, and what it needs is gone from memory once its window closes.
 enum SettingsProcess {
     /// The name is how the window is asked for it.
-    enum Tab: String { case macros }
+    enum Tab: String { case macros, system }
 
     private static var process: Process?
     private static var request: String?
@@ -20,7 +20,8 @@ enum SettingsProcess {
         return request
     }
 
-    static func show(_ tab: Tab? = nil, welcome: Bool = false) {
+    /// `updated` tells the window that we have just restarted into a new version.
+    static func show(_ tab: Tab? = nil, welcome: Bool = false, updated: Bool = false) {
         if let process, process.isRunning {
             request = tab?.rawValue ?? ""
             NSRunningApplication(processIdentifier: process.processIdentifier)?.activate(options: .activateAllWindows)
@@ -29,6 +30,7 @@ enum SettingsProcess {
         let next = Process()
         next.executableURL = program
         next.arguments = (welcome ? ["--welcome"] : []) + (tab.map { ["--tab=\($0.rawValue)"] } ?? [])
+        if updated { next.arguments?.append("--updated") }
         let screens = NSScreen.screens.map { (frame: $0.frame, visible: $0.visibleFrame) }
         if let area = areaUnder(NSEvent.mouseLocation, screens) {
             next.arguments?.append("--screen=\(area.minX),\(area.minY),\(area.width),\(area.height)")

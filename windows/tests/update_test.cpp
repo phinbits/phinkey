@@ -3,12 +3,14 @@
 #include "temp_settings.h"
 #include "tray_model.h"
 #include "update_flow.h"
+#include "update_teller.h"
 #include "wide_text.h"
 
 #include <chrono>
 #include <fstream>
 #include <future>
 #include <map>
+#include <utility>
 
 using namespace vkey;
 
@@ -217,6 +219,11 @@ void a_held_download_is_written_again() {
   release.save_fails = [](int save) { return save == 2 || save == 3; };
   CHECK(at.update(release) == Installed::Done);
   CHECK(content(at.program) == kNewProgram && release.pauses == 2);
+  // The first one too: one failure doesn't make the place unwritable.
+  Installation other;
+  Release first;
+  first.save_fails = [](int save) { return save == 1; };
+  CHECK(other.update(first) == Installed::Done && first.pauses == 1);
 }
 
 void a_failed_way_back_keeps_the_old_program() {
@@ -405,11 +412,12 @@ void the_menu_looks_at_most_once_a_day_and_only_when_wanted() {
   const fs::path stamp = fs::path(temp.path).parent_path() / "update-checked";
   fs::create_directories(stamp.parent_path());
   const Date now = Date::clock::now();
+  fs::remove(stamp);
   Updates updates(true, stamp);
   CHECK(!updates.is_due(now, false) && updates.is_due(now, true));
   CHECK(updates.begin_check(now, false));
-  CHECK(updates.state() == UpdateState::Checking);
-  updates.checked({Found::Nothing}, now);
+  CHECK(updates.state() == UpdateState::Checking && !fs::exists(stamp));
+  updates.checked({Found::Latest}, now);
   CHECK(updates.state() == UpdateState::Idle);
   CHECK(!updates.is_due(now + kDay, true) && updates.is_due(now + kDay + kSecond, true));
   // The time outlives the program.
@@ -424,6 +432,116 @@ void the_menu_looks_at_most_once_a_day_and_only_when_wanted() {
   unwritten.checked({Found::Latest}, now);
   CHECK(!unwritten.is_due(now + kSecond, true));
   fs::remove(stamp);
+}
+
+void a_look_without_an_answer_does_not_use_up_the_day() {
+  constexpr auto kDay = std::chrono::hours(24);
+  constexpr auto kMinute = std::chrono::minutes(1);
+  TempSettings temp;
+  const fs::path stamp = fs::path(temp.path).parent_path() / "update-checked";
+  fs::create_directories(stamp.parent_path());
+  fs::remove(stamp);
+  const Date now = Date::clock::now();
+  Updates updates(true, stamp, "0.2.0");
+  CHECK(updates.begin_check(now, false));
+  updates.checked({Found::Nothing}, now);
+  CHECK(!fs::exists(stamp));
+  // The next tick of the hourly timer may come a moment early.
+  CHECK(!updates.is_due(now + 49 * kMinute, true) && updates.is_due(now + 59 * kMinute, true));
+  CHECK(Updates(true, stamp, "0.2.0").is_due(now, true));
+
+  CHECK(updates.begin_check(now, false));
+  updates.checked({Found::Newer, {"0.3.0", 1, kHash}}, now);
+  const Date answered = fs::last_write_time(stamp);
+  const Date later = now + kDay + kMinute;
+  CHECK(updates.begin_check(later, false));
+  updates.checked({Found::Nothing}, later);
+  // Neither the date of the last answer nor the version it gave is lost.
+  CHECK(fs::last_write_time(stamp) == answered);
+  CHECK(!updates.is_due(later + kMinute, true) && updates.is_due(later + 60 * kMinute, true));
+  Updates restarted(true, stamp, "0.2.0");
+  CHECK(restarted.offer().version == "0.3.0" && restarted.is_due(later, true));
+  // Nor does an install that fails count as an answer.
+  CHECK(restarted.begin_install());
+  restarted.installed(Installed::Failed, {}, later);
+  CHECK(fs::last_write_time(stamp) == answered);
+  fs::remove(stamp);
+}
+
+// The edition without the window, as far as its boxes go.
+struct Boxes {
+  std::optional<UpdateBox> now;
+  bool menu_open = false;
+  bool answer = false;
+  std::vector<std::wstring> shown;
+  std::vector<UpdateAction> done;
+  std::function<void()> while_open = [] {};
+  UpdateTeller teller{{[this] { return now; }, [this] { return menu_open; },
+                       [this](const UpdateBox &box) {
+                         shown.push_back(box.text);
+                         std::exchange(while_open, [] {})();
+                         return answer;
+                       },
+                       [this](UpdateAction action) { done.push_back(action); }}};
+};
+
+void a_box_waits_for_the_menu_to_close() {
+  Boxes boxes;
+  boxes.now = UpdateBox{L"available", UpdateAction::Install};
+  boxes.menu_open = true;
+  boxes.teller.tell();
+  boxes.teller.tell();
+  CHECK(boxes.shown.empty());
+  boxes.menu_open = false;
+  boxes.answer = true;
+  boxes.teller.resume();
+  boxes.teller.resume();
+  CHECK(boxes.shown.size() == 1 && boxes.done == std::vector{UpdateAction::Install});
+  // What was chosen in the menu left nothing to tell.
+  boxes.menu_open = true;
+  boxes.teller.tell();
+  boxes.menu_open = false;
+  boxes.now.reset();
+  boxes.teller.resume();
+  CHECK(boxes.shown.size() == 1);
+}
+
+void a_box_due_under_another_is_told_afterwards_if_it_says_something_else() {
+  Boxes boxes;
+  boxes.answer = true;
+  boxes.now = UpdateBox{L"available", UpdateAction::Install};
+  boxes.while_open = [&] { boxes.teller.tell(); };
+  boxes.teller.tell();
+  CHECK(boxes.shown.size() == 1 && boxes.done.size() == 1);
+
+  boxes.answer = false;
+  boxes.while_open = [&] {
+    boxes.now = UpdateBox{L"latest"};
+    boxes.teller.tell();
+    CHECK(boxes.shown.size() == 2);
+  };
+  boxes.teller.tell();
+  CHECK(boxes.shown == (std::vector<std::wstring>{L"available", L"available", L"latest"}));
+  CHECK(boxes.done.size() == 1);
+}
+
+void a_yes_to_what_no_longer_holds_does_nothing() {
+  Boxes boxes;
+  boxes.answer = true;
+  boxes.now = UpdateBox{L"failed", UpdateAction::Install};
+  boxes.while_open = [&] {
+    boxes.now = UpdateBox{L"cannot replace", UpdateAction::OpenReleases};
+    boxes.answer = true;
+  };
+  boxes.teller.tell();
+  // Told as it is now, and only a yes to that acts.
+  CHECK(boxes.shown == (std::vector<std::wstring>{L"failed", L"cannot replace"}));
+  CHECK(boxes.done == std::vector{UpdateAction::OpenReleases});
+  // A no to a box that changed by itself is the end of it.
+  boxes.answer = false;
+  boxes.while_open = [&] { boxes.now.reset(); };
+  boxes.teller.tell();
+  CHECK(boxes.shown.size() == 3 && boxes.done.size() == 1);
 }
 
 void asking_during_an_automatic_look_gets_its_answer() {
@@ -443,7 +561,7 @@ void the_menu_follows_a_look_and_an_install() {
   CHECK(updates.begin_check(now, true));
   updates.checked({Found::Latest}, now);
   CHECK(updates.state() == UpdateState::Latest);
-  updates.shown();
+  updates.expire(now + std::chrono::seconds(61));
   CHECK(updates.state() == UpdateState::Idle && !updates.begin_install());
   CHECK(updates.begin_check(now, true));
   updates.checked({Found::Nothing}, now);
@@ -465,17 +583,82 @@ void the_menu_follows_a_look_and_an_install() {
   CHECK(updates.state() == UpdateState::InstallFailed && updates.offer().version == "0.3.1");
   CHECK(updates.begin_install());
   updates.installed(Installed::NotWritable, {}, now);
-  CHECK(updates.state() == UpdateState::Available && updates.offer().version == "0.3.1");
+  CHECK(updates.state() == UpdateState::CannotReplace && updates.offer().version == "0.3.1");
+  // Looking again doesn't make the place writable, and an answer about the same version doesn't
+  // go old.
+  CHECK(updates.begin_check(now, true));
+  updates.checked({Found::Newer, {"0.3.1", 1, kHash}}, now);
+  updates.expire(now + std::chrono::hours(1));
+  CHECK(updates.state() == UpdateState::CannotReplace);
   CHECK(updates.begin_install());
   updates.installed(Installed::NothingNewer, {}, now);
   CHECK(updates.state() == UpdateState::Latest && updates.offer().version.empty());
 }
 
-void the_menu_opens_again_only_for_a_quick_answer_to_a_question() {
-  CHECK(opens_menu_again(true, 0, false) && opens_menu_again(true, 2000, false));
-  CHECK(!opens_menu_again(true, 2001, false));
-  CHECK(!opens_menu_again(true, 100, true));
-  CHECK(!opens_menu_again(false, 100, false));
+void a_restart_that_was_asked_for_waits_for_nothing() {
+  using Step = Handover::Step;
+  Handover handover;
+  handover.begin(0);
+  CHECK(handover.tick(100, true, true) == Step::Wait && !handover.asked());
+  handover.ask();
+  // Under an open window and while typing, and one swap only.
+  CHECK(handover.tick(200, true, true) == Step::Swap);
+  CHECK(handover.tick(300, false, false) == Step::Wait);
+  handover.swapped(400);
+  CHECK(handover.tick(400, true, true) == Step::Quit);
+  // Asked only after the swap.
+  handover.begin(0);
+  CHECK(!handover.asked() && handover.tick(2000, false, false) == Step::Swap);
+  handover.swapped(3000);
+  CHECK(handover.tick(3000, true, true) == Step::Wait);
+  handover.ask();
+  CHECK(handover.tick(3001, true, true) == Step::Quit);
+}
+
+void the_settings_window_is_told_the_state_and_the_newer_version() {
+  const Date now = Date::clock::now();
+  Updates updates(true, "nowhere/update-checked");
+  CHECK(update_json(updates) == R"({"state":"idle"})");
+  CHECK(updates.begin_check(now, true));
+  CHECK(update_json(updates) == R"({"state":"checking"})");
+  updates.checked({Found::Nothing}, now);
+  CHECK(update_json(updates) == R"({"state":"check_failed"})");
+  CHECK(updates.begin_check(now, true));
+  updates.checked({Found::Latest}, now);
+  CHECK(update_json(updates) == R"({"state":"latest"})");
+  CHECK(updates.begin_check(now, true));
+  updates.checked({Found::Newer, {"0.3.0", 1, kHash}}, now);
+  CHECK(update_json(updates) == R"({"state":"available","version":"0.3.0"})");
+  CHECK(updates.begin_install());
+  CHECK(update_json(updates) == R"({"state":"installing","version":"0.3.0"})");
+  updates.installed(Installed::Done, {}, now);
+  CHECK(update_json(updates) == R"({"state":"ready","version":"0.3.0"})");
+  CHECK(updates.begin_restart() && !updates.begin_restart());
+  CHECK(update_json(updates) == R"({"state":"restarting","version":"0.3.0"})");
+  CHECK(!updates.begin_check(now, true) && !updates.begin_install());
+  updates.installed(Installed::Failed, {}, now);
+  CHECK(update_json(updates) == R"({"state":"install_failed","version":"0.3.0"})");
+  updates.installed(Installed::NotWritable, {}, now);
+  CHECK(update_json(updates) == R"({"state":"cannot_replace","version":"0.3.0"})");
+}
+
+void a_box_says_where_the_update_is_and_offers_what_can_be_done() {
+  const auto box = [](UpdateState state) {
+    return update_box({.update = state, .new_version = "0.3.0", .version = "0.2.0"});
+  };
+  for (const UpdateState silent : {UpdateState::Off, UpdateState::Idle, UpdateState::Checking,
+                                   UpdateState::Installing, UpdateState::Restarting}) {
+    CHECK(!box(silent));
+  }
+  CHECK(box(UpdateState::Latest)->text == L"Bạn đang dùng bản mới nhất (0.2.0).");
+  CHECK(box(UpdateState::Latest)->yes == UpdateAction::None);
+  CHECK(box(UpdateState::CheckFailed)->yes == UpdateAction::None);
+  CHECK(box(UpdateState::Available)->text == L"Có bản 0.3.0. Bạn đang dùng bản 0.2.0. Cập nhật ngay?");
+  CHECK(box(UpdateState::Available)->yes == UpdateAction::Install);
+  CHECK(box(UpdateState::Ready)->text == L"Bản 0.3.0 đã sẵn sàng. Khởi động lại ngay?");
+  CHECK(box(UpdateState::Ready)->yes == UpdateAction::Restart);
+  CHECK(box(UpdateState::InstallFailed)->yes == UpdateAction::Install);
+  CHECK(box(UpdateState::CannotReplace)->yes == UpdateAction::OpenReleases);
 }
 
 void the_swap_and_the_restart_each_wait_for_a_pause() {
@@ -519,13 +702,16 @@ void the_menu_says_where_the_update_is() {
   CHECK(!find(menu(UpdateState::Idle), S_CHECK_UPDATES)->checked);
   CHECK(find(menu(UpdateState::Idle), S_CHECK_UPDATE)->command == kMenuCheckUpdate);
   CHECK(!find(menu(UpdateState::Checking), S_CHECKING_UPDATE)->enabled);
-  CHECK(find(menu(UpdateState::Latest), S_UPDATE_LATEST));
-  CHECK(find(menu(UpdateState::CheckFailed), S_CHECK_FAILED)->command == kMenuCheckUpdate);
-  CHECK(find(menu(UpdateState::Available), L"Cập nhật lên 0.3.0")->command == kMenuInstallUpdate);
+  CHECK(find(menu(UpdateState::Latest), S_CHECK_UPDATE)->command == kMenuCheckUpdate);
+  CHECK(find(menu(UpdateState::CheckFailed), S_CHECK_UPDATE)->command == kMenuCheckUpdate);
+  for (const UpdateState offered : {UpdateState::Available, UpdateState::CannotReplace}) {
+    CHECK(find(menu(offered), L"Cập nhật lên 0.3.0...")->command == kMenuShowUpdate);
+  }
   CHECK(!find(menu(UpdateState::Installing), L"Đang tải bản 0.3.0...")->enabled);
-  CHECK(!find(menu(UpdateState::Ready), fill(S_UPDATE_READY, L"0.3.0"))->enabled);
-  CHECK(find(menu(UpdateState::InstallFailed), S_UPDATE_FAILED)->command == kMenuInstallUpdate);
-  CHECK(find(menu(UpdateState::InstallFailed), S_OPEN_RELEASES)->command == kMenuReleases);
+  CHECK(find(menu(UpdateState::Ready), L"Khởi động lại để cập nhật 0.3.0")->command ==
+        kMenuRestartUpdate);
+  CHECK(!find(menu(UpdateState::Restarting), S_UPDATE_RESTARTING)->enabled);
+  CHECK(find(menu(UpdateState::InstallFailed), S_UPDATE_FAILED)->command == kMenuShowUpdate);
 }
 
 }  // namespace
@@ -549,10 +735,16 @@ void update_tests() {
   an_install_takes_what_is_newest_now();
   only_old_leftovers_are_removed();
   asking_during_an_automatic_look_gets_its_answer();
+  a_look_without_an_answer_does_not_use_up_the_day();
+  a_box_waits_for_the_menu_to_close();
+  a_box_due_under_another_is_told_afterwards_if_it_says_something_else();
+  a_yes_to_what_no_longer_holds_does_nothing();
   the_swap_and_the_restart_each_wait_for_a_pause();
   a_folder_we_cant_write_to_is_left_alone();
   the_menu_looks_at_most_once_a_day_and_only_when_wanted();
   the_menu_follows_a_look_and_an_install();
   the_menu_says_where_the_update_is();
-  the_menu_opens_again_only_for_a_quick_answer_to_a_question();
+  a_restart_that_was_asked_for_waits_for_nothing();
+  the_settings_window_is_told_the_state_and_the_newer_version();
+  a_box_says_where_the_update_is_and_offers_what_can_be_done();
 }

@@ -2,6 +2,7 @@
 // window is written in Rust and shared with macOS.
 #pragma once
 
+#include "start_window.h"
 #include "win.h"
 
 #include <optional>
@@ -15,9 +16,9 @@ class SettingsWindow {
   SettingsWindow(const SettingsWindow &) = delete;
   SettingsWindow &operator=(const SettingsWindow &) = delete;
 
-  // Opens the window or brings it to the front, on this tab when one is named. welcome greets a
-  // first start in a window that is opened. Returns what went wrong, or an empty string.
-  std::wstring show(const std::string &tab = {}, bool welcome = false);
+  // Opens the window or brings it to the front, on this tab when one is named. how tells a window
+  // that is opened what to greet with. Returns what went wrong, or an empty string.
+  std::wstring show(const std::string &tab = {}, StartWindow how = StartWindow::Settings);
   bool is_open() const;
   void close() { job_.reset(); }
   // The tab asked for since the last call, empty for none in particular. The window asks for it

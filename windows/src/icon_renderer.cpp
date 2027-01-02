@@ -222,6 +222,17 @@ void draw_warning(Graphics &graphics, int size) {
   graphics.FillRectangle(&dark, left, at + side * 0.74f, thick, thick);
 }
 
+// At the top, where the warning is not, with a white ring that keeps it apart from the icon.
+void draw_newer(Graphics &graphics, int size) {
+  const REAL side = static_cast<REAL>(size) * 0.44f;
+  const REAL ring = std::max(1.0f, static_cast<REAL>(size) / 16);
+  const RectF dot(static_cast<REAL>(size) - side - ring / 2, ring / 2, side, side);
+  const SolidBrush blue(opaque(0x0A84FF));
+  const Pen edge(opaque(0xFFFFFF), ring);
+  graphics.FillEllipse(&blue, dot);
+  graphics.DrawEllipse(&edge, dot);
+}
+
 std::wstring draw_content(Graphics &graphics, const IconRequest &request) {
   if (request.style.kind == "image") return draw_image(graphics, request);
   if (request.style.kind == "symbol") return draw_symbol(graphics, request);
@@ -236,7 +247,8 @@ std::wstring draw_on(Bitmap &canvas, const IconRequest &request) {
   graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
   std::wstring problem = draw_content(graphics, request);
   if (!problem.empty()) return problem;
-  if (request.warning) draw_warning(graphics, request.size);
+  if (request.badge == Badge::Warning) draw_warning(graphics, request.size);
+  if (request.badge == Badge::Newer) draw_newer(graphics, request.size);
   graphics.Flush(FlushIntentionSync);
   return {};
 }

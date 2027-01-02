@@ -40,8 +40,16 @@ void App::refresh_tray() {
     const std::string method = method_in(core_, narrow(front.name)).name;
     tip = fill(S_TIP_VIETNAMESE, method == "telex" ? S_MENU_TELEX : S_MENU_VNI);
   }
-  if (front.above_us) tip = fill(S_TIP_BLOCKED, shown_name(front));
-  if (!tray_->show(icons_.get(vietnamese, front.above_us), tip)) {
+  const std::string &newer = updates_.offer().version;
+  // Windows cuts a long tip, and a warning with the name of an app leaves no room for both.
+  if (front.above_us) {
+    tip = fill(S_TIP_BLOCKED, shown_name(front));
+  } else if (!newer.empty()) {
+    tip += fill(S_TIP_NEWER, widen(newer));
+  }
+  // A warning matters more than news.
+  const Badge badge = front.above_us ? Badge::Warning : newer.empty() ? Badge::None : Badge::Newer;
+  if (!tray_->show(icons_.get(vietnamese, badge), tip)) {
     SetTimer(window_, kTrayTimer, kTrayRetryMs, nullptr);
     return;
   }
@@ -54,26 +62,20 @@ void App::refresh_tray() {
 void App::open_menu(POINT at) {
   if (menu_open_) return;
   menu_open_ = true;
-  menu_at_ = at;
   const ProcessInfo front = foreground_.front();
-  MenuState state;
+  MenuState state = update_menu_state();
   state.app = narrow(front.name);
   state.vietnamese = core_.vietnamese();
   state.elevated = is_elevated();
   state.has_window = kHasWindow;
   state.has_log = has_log(settings_path_);
   if (front.above_us) state.blocked_by = shown_name(front);
-  updates_.expire(Date::clock::now());
-  state.update = updates_.state();
-  state.new_version = updates_.offer().version;
   const TrayMenu menu = tray_menu(core_, state);
-  // After the menu is made, so that it says nothing about a look nobody asked for.
-  updates_.shown();
-  if (updates_.is_due(Date::clock::now(), read_flag(core_, "check_updates"))) look_for_update(false);
   const UINT command = show_tray_menu(window_, at, menu.items);
   // Stays set while a dialog waits, so that no second one can be opened.
   choose(command, menu, state.app);
   menu_open_ = false;
+  teller_.resume();
 }
 
 void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
@@ -99,11 +101,12 @@ void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
       }
       return;
     case kMenuCheckUpdate:
+      if (kHasWindow) show_settings("system");
       return look_for_update(true);
-    case kMenuInstallUpdate:
-      return install_offer();
-    case kMenuReleases:
-      return open_releases();
+    case kMenuShowUpdate:
+      return kHasWindow ? show_settings("system") : teller_.tell();
+    case kMenuRestartUpdate:
+      return restart_update();
     case kMenuQuit:
       DestroyWindow(window_);
   }

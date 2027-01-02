@@ -154,7 +154,8 @@ Install prepare_update(const UpdatePorts &ports, SwapGate &gate, const Wanted &w
   const fs::path fresh = beside(wanted.program, std::string(kDownload) + "-" +
                                                     std::to_string(std::random_device{}()));
   // Before the download: in a folder we can't write to there is nothing to do with it.
-  if (!save_download(ports, gate, fresh, {})) {
+  // Tried again, as CannotReplace stays.
+  if (!retried(ports, [&] { return save_download(ports, gate, fresh, {}); })) {
     return {.result = Installed::NotWritable, .problem = "the program's folder can't be written"};
   }
   CheckResult found = check_for_update(ports, wanted.running, wanted.file);

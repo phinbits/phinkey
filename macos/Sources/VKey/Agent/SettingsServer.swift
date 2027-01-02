@@ -8,12 +8,13 @@ final class SettingsServer {
     private let health: Health
     private let tap: EventTap
     private let onChange: () -> Void
-    private let canUpdate: Bool
+    /// Nil in a build that can't update itself.
+    private let updater: Updater?
     private var port: CFMessagePort?
 
-    init(core: Core, health: Health, tap: EventTap, canUpdate: Bool, onChange: @escaping () -> Void) {
+    init(core: Core, health: Health, tap: EventTap, updater: Updater?, onChange: @escaping () -> Void) {
         (self.core, self.health, self.tap, self.onChange) = (core, health, tap, onChange)
-        self.canUpdate = canUpdate
+        self.updater = updater
         var context = CFMessagePortContext()
         context.info = Unmanaged.passUnretained(self).toOpaque()
         port = CFMessagePortCreateLocal(
@@ -67,6 +68,14 @@ final class SettingsServer {
             let skipped = try core.importSettings(Backup.checked(message["value"]))
             onChange()
             return ["skipped": skipped]
+        case "check_update":
+            return afterAnswering { $0.check(asked: true) }
+        case "install_update":
+            return afterAnswering { $0.install() }
+        case "restart_update":
+            return afterAnswering { $0.restartNow() }
+        case "open_releases":
+            return afterAnswering { $0.openReleases() }
         case "show_log":
             Log.reveal()
             return true
@@ -83,11 +92,19 @@ final class SettingsServer {
         return true
     }
 
+    /// The window gets its answer first: what follows can take long, or end this process.
+    private func afterAnswering(_ act: @escaping (Updater) -> Void) -> Bool {
+        if let updater { DispatchQueue.main.async { act(updater) } }
+        return true
+    }
+
     private func status() -> [String: Any] {
         var status: [String: Any] = [
             "trusted": health.isTrusted, "problem": health.state.explanation ?? "",
-            "has_log": Log.exists, "can_update": canUpdate,
+            "has_log": Log.exists, "version": appVersion,
         ]
+        // Left out in a build that can't update itself.
+        status["update"] = updater?.state.report
         status["tab"] = SettingsProcess.takeRequest()
         return status
     }

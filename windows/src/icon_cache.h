@@ -15,14 +15,14 @@ class IconCache {
   void follow_taskbar();
 
   // The chosen icon, or a plain letter when it can't be drawn; problem() then says why.
-  HICON get(bool vietnamese, bool warning);
+  HICON get(bool vietnamese, Badge badge);
   const std::wstring &problem() const { return problem_; }
 
  private:
   const Core &core_;
   int size_ = 16;
   bool light_ = false;
-  std::array<Icon, 4> icons_;
+  std::array<Icon, 6> icons_;  // each language with each badge
   std::wstring problem_;
 };
 
