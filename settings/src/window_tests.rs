@@ -86,7 +86,7 @@ impl Window {
     }
 
     /// The page sees every key before the controls do, as `main` sets it up.
-    fn press(&mut self, key: Key) {
+    fn send_key(&mut self, key: Key) {
         let event = KeyEvent {
             key,
             mods: Mods::default(),
@@ -96,12 +96,27 @@ impl Window {
         if !taken {
             self.0.key(event);
         }
+    }
+
+    fn press(&mut self, key: Key) {
+        self.send_key(key);
         self.settle();
+    }
+
+    fn press_still(&mut self, key: Key, action: &str) {
+        self.send_key(key);
+        self.step_still(action);
     }
 
     fn write(&mut self, text: &str) {
         for letter in text.chars() {
             self.press(Key::Text(letter.into()));
+        }
+    }
+
+    fn write_still(&mut self, text: &str, action: &str) {
+        for letter in text.chars() {
+            self.press_still(Key::Text(letter.into()), action);
         }
     }
 
@@ -362,26 +377,23 @@ fn windows_disables_animations_across_tabs_and_controls() {
     window.0.set_system_reduced_motion(false);
     window.0.set_wheel_glide(false);
     window.step_still("initial mount");
+    assert!(
+        window.0.reduced_motion(),
+        "Windows view must enable Rune reduced_motion (disabling caret blink and scroll glide)"
+    );
 
     // Tab switches: Typing -> Macros -> Apps -> System -> Typing.
     for tab in ["Gõ tắt", "Ứng dụng", "Hệ thống", "Gõ"] {
         window.click_still(tab);
     }
 
-    // Hover and toggle Checkbox, press shortcut field, focus text_input + caret blink.
+    // Hover and toggle Checkbox, press shortcut field, focus text_input.
     window.hover_still("free_marking");
     window.click_still("free_marking");
     window.click_still("switch_hotkey");
-    window.press(Key::Escape);
-    window.step_still("cancel shortcut recording");
+    window.press_still(Key::Escape, "cancel shortcut recording");
     window.click_still("sample");
-    window.write("a");
-    window.step_still("typing in sample text_input");
-    window.0.frame(0.5);
-    assert!(
-        !window.0.animating(),
-        "caret blink must not animate on Windows"
-    );
+    window.write_still("a", "typing in sample text_input");
 
     // Popup press down/up + resolve, and button hover/press.
     window.click_still("Ứng dụng");
@@ -433,30 +445,32 @@ fn windows_disables_animations_for_macros_and_scrolling() {
     window.click_and_leave_still("button-Thêm");
     window.click_and_leave_still("button-Huỷ");
     window.click_and_leave_still("button-Thêm");
-    window.write("zz");
-    window.click_still("macro-text");
-    window.write("Zebra");
-    window.press(Key::Enter);
-    window.step_still("save macro");
+    window.write_still("zz", "typing macro key");
+    window.click_and_leave_still("macro-text");
+    window.write_still("Zebra", "typing macro text");
+    window.press_still(Key::Enter, "save macro");
     window.click_and_leave_still("m00/remove");
     window.click_and_leave_still("Xoá");
 
-    // Wheel scroll in macro-list (scrolls immediately with zero motion events).
+    // Wheel scroll in macro-list must land in full on frame 1 (no multi-frame wheel glide).
     let (mx, my) = window.0.find("macro-list").expect("macro-list");
     let before_y = window.0.find("m02").expect("m02").1;
     window
         .0
         .wheel_event(WheelEvent::new(0.0, -40.0).at(mx, my).notch(true));
     window.0.frame(0.016);
+    let after_first_y = window.0.find("m02").expect("m02").1;
     assert!(
-        window.0.find("m02").expect("m02").1 < before_y,
+        after_first_y < before_y,
         "macro-list notch wheel must land on the first frame"
     );
-    assert!(
-        window.0.take_motion_events().is_empty(),
-        "macro-list notch wheel must not emit motion events on Windows"
+    // One follow-up frame hydrates newly visible virtual_rows; scroll offset must not continue gliding.
+    window.step_still("macro-list after overscan hydration");
+    assert_eq!(
+        window.0.find("m02").expect("m02").1,
+        after_first_y,
+        "macro-list notch wheel must not keep gliding across frames on Windows"
     );
-    window.settle();
 
     // Wheel scroll in app-list (non-virtualized scrollable column).
     window.click_still("Ứng dụng");
@@ -468,9 +482,16 @@ fn windows_disables_animations_for_macros_and_scrolling() {
         .0
         .wheel_event(WheelEvent::new(0.0, -40.0).at(ax, ay).notch(true));
     window.step_still("notch wheel on app-list");
+    let app_first_y = window.0.find("app02.exe").expect("app02.exe").1;
     assert!(
-        window.0.find("app02.exe").expect("app02.exe").1 < app_before_y,
+        app_first_y < app_before_y,
         "app-list notch wheel must land on the first frame"
+    );
+    window.step_still("app-list stays landed");
+    assert_eq!(
+        window.0.find("app02.exe").expect("app02.exe").1,
+        app_first_y,
+        "app-list notch wheel must not keep gliding across frames on Windows"
     );
     window.0.wheel(ax, ay, -40.0);
     window.step_still("wheel on app-list");
@@ -479,6 +500,10 @@ fn windows_disables_animations_for_macros_and_scrolling() {
 #[test]
 fn mac_still_animates_on_interactive_changes() {
     let mut window = Window::open_for(Tab::Typing, Platform::Mac);
+    assert!(
+        !window.0.reduced_motion(),
+        "macOS view must not force Rune reduced_motion"
+    );
     let (x, y) = window.0.find("free_marking").expect("free_marking");
     window.0.pointer_down(x, y);
     window.0.pointer_up(x, y);
