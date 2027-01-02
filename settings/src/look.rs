@@ -3,8 +3,10 @@
 //! White groups on a grey page, as in the settings of both systems. Text has a contrast of at least
 //! 4.5:1 with what is behind it, and the edge of a control 3:1; a test checks both.
 
-use rune::{Color, TextStyle};
+use rune::{Anim, Color, Spring, TextStyle};
 use rune_kit_core::{CheckboxColors, Kit};
+
+use crate::platform::Platform;
 
 /// Between a heading and its group, and between things in a row.
 pub const NEAR: f32 = 8.0;
@@ -32,7 +34,7 @@ pub struct Look {
 }
 
 impl Look {
-    pub fn new(dark: bool) -> Look {
+    pub fn new(dark: bool, platform: Platform) -> Look {
         let [page, group, line, text, quiet, accent, control_edge] = if dark {
             [
                 0x1C1C1F, 0x29292D, 0x3A3A40, 0xF2F2F4, 0xB0B0B8, 0x2A71E3, 0x86868F,
@@ -59,6 +61,15 @@ impl Look {
             unchecked_border: Some(control_edge),
             ..CheckboxColors::kit(&kit)
         });
+        if platform == Platform::Windows {
+            kit.motion.control = Spring::NONE;
+            kit.motion.overlay = Spring::NONE;
+            kit.motion.disclosure = Spring::NONE;
+            kit.motion = kit
+                .motion
+                .hover_motion(Anim::INSTANT, Anim::INSTANT)
+                .press_motion(Anim::INSTANT, Anim::INSTANT);
+        }
         Look {
             dark,
             link: Color::srgb(if dark { 0x7FB0FF } else { 0x0A64D6 }),
@@ -106,7 +117,7 @@ mod tests {
     #[test]
     fn everything_can_be_read() {
         for dark in [false, true] {
-            let look = Look::new(dark);
+            let look = Look::new(dark, Platform::Mac);
             for (text, on) in [
                 (look.text, look.group),
                 (look.text, look.page),

@@ -3,7 +3,7 @@
 use rune::{El, col, row, text};
 use serde_json::Value;
 
-use crate::controls::{CONTROL, CONTROL_CORNER, small_button};
+use crate::controls::{CONTROL, CONTROL_CORNER, pressable, small_button};
 use crate::look::{Look, NEAR, body};
 
 use crate::shortcut;
@@ -32,29 +32,30 @@ impl ShortcutField {
             "" => ("Đặt phím tắt".to_owned(), look.quiet),
             _ => (shortcut::label(shortcut, state.platform), look.text),
         };
-        let record = row()
-            .key(setting)
-            .role("button")
-            .label(format!("{name}: {label}"))
-            .focusable(true)
-            .grow(1.0)
-            .min_w(0.0)
-            .min_h(CONTROL)
-            .pl(NEAR)
-            .py(3.0)
-            .center_y()
-            .radius(CONTROL_CORNER)
-            .hover(look.kit.c.hover)
-            .press(look.kit.c.pressed)
-            .on_press(move |state: &mut State| state.toggle_recording(setting, allows_escape))
-            // A long one goes on to a second line.
-            .child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .flex_basis(0.0)
-                    .child(text(label).font(body()).color(ink).wrap().a11y_hidden()),
-            );
+        let record = pressable(
+            row()
+                .key(setting)
+                .role("button")
+                .label(format!("{name}: {label}"))
+                .focusable(true)
+                .grow(1.0)
+                .min_w(0.0)
+                .min_h(CONTROL)
+                .pl(NEAR)
+                .py(3.0)
+                .center_y()
+                .radius(CONTROL_CORNER)
+                .on_press(move |state: &mut State| state.toggle_recording(setting, allows_escape))
+                // A long one goes on to a second line.
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .flex_basis(0.0)
+                        .child(text(label).font(body()).color(ink).wrap().a11y_hidden()),
+                ),
+            look,
+        );
         let clear = small_button("✕", "Bỏ phím tắt", look)
             .key(format!("{setting}-clear"))
             .on_press(move |state: &mut State| state.set(setting, Value::from("")));
