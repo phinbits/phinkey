@@ -5,6 +5,7 @@
 #include "update_model.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,8 +23,8 @@ enum MenuCommand : uint32_t {
   kMenuShowLog,
   kMenuQuit,
   kMenuCheckUpdate,
-  kMenuInstallUpdate,
-  kMenuReleases,
+  kMenuShowUpdate,     // where the update stands, and what can be done about it
+  kMenuRestartUpdate,  // into the downloaded version
   kMenuLanguage = 100,  // plus an AppLanguage
   kMenuChange = 200,    // plus an index into TrayMenu::changes
 };
@@ -57,8 +58,21 @@ struct MenuState {
   bool has_log = false;
   UpdateState update = UpdateState::Off;
   std::string new_version{};  // when one is known
+  std::string version{};      // the one that runs
 };
 
 TrayMenu tray_menu(const Core &core, const MenuState &state);
+
+// What yes does in a box about the update. None for one that only says something.
+enum class UpdateAction { None, Install, Restart, OpenReleases };
+
+struct UpdateBox {
+  std::wstring text;
+  UpdateAction yes = UpdateAction::None;
+};
+
+// For the edition without the settings window, where a box stands in for it. Nothing when the state
+// has nothing to tell.
+std::optional<UpdateBox> update_box(const MenuState &state);
 
 }  // namespace vkey

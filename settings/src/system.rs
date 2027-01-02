@@ -14,9 +14,12 @@ use crate::parts::{Check, columns, control_row, group, section};
 use crate::platform::Platform;
 use crate::preset_tile::preset_tile;
 use crate::state::{State, Waiting};
+use crate::update;
 
 pub fn page(state: &State, look: &Look) -> Vec<El> {
-    vec![options(state, look), icon(state, look), data(state, look)]
+    let version = update::view(state, look);
+    let options = options(state, look);
+    vec![version, options, icon(state, look), data(state, look)]
 }
 
 fn options(state: &State, look: &Look) -> El {
@@ -27,11 +30,6 @@ fn options(state: &State, look: &Look) -> El {
         let lock = Check::new("lock_badge", "Hiện ổ khoá khi bàn phím bị khoá")
             .help("Ứng dụng khác khoá bàn phím khi bạn nhập mật khẩu. Lúc đó PhinKey không gõ được, dù có hiện ổ khoá hay không.");
         rows.push(lock.build(state, look));
-    }
-    if state.can_update {
-        let updates = Check::new("check_updates", "Tự kiểm tra bản mới")
-            .help("Chỉ kiểm tra khi bạn mở menu, nhiều nhất mỗi ngày một lần.");
-        rows.push(updates.build(state, look));
     }
     let chosen = if state.is_on("start_vietnamese") {
         "vietnamese"

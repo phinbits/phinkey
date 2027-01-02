@@ -29,7 +29,7 @@ final class Agent: NSObject, NSApplicationDelegate {
                 .appendingPathComponent("update-checked"))
         tray = Tray(core: core, apps: apps, health: health, updater: updater, actions: self)
         // Later, so that an alert can't hold up the answer the settings window is waiting for.
-        server = SettingsServer(core: core, health: health, tap: tap, canUpdate: updater != nil) { [weak self] in
+        server = SettingsServer(core: core, health: health, tap: tap, updater: updater) { [weak self] in
             DispatchQueue.main.async { self?.settingsChanged() }
         }
         health.start()
@@ -50,6 +50,8 @@ final class Agent: NSObject, NSApplicationDelegate {
         }
         if isFirstRun {
             SettingsProcess.show(welcome: true)
+        } else if Restart.updateAsked {
+            SettingsProcess.show(.system, updated: true)
         } else if !health.isTrusted || Restart.happened {
             SettingsProcess.show()
         }
@@ -137,6 +139,7 @@ extension Agent: TrayActions {
         applyLoginItem()
         saveSoon()
         tray.reloadIcons()
+        updater?.automatic = core.get(["check_updates"]) as? Bool ?? false
     }
 
     func changeRule(_ path: [String], _ value: Any) {

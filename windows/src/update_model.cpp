@@ -1,5 +1,7 @@
 #include "update_model.h"
 
+#include "core.h"
+
 #include <array>
 #include <chrono>
 #include <fstream>
@@ -7,7 +9,6 @@
 namespace vkey {
 namespace {
 constexpr auto kDay = std::chrono::hours(24);
-constexpr uint64_t kQuickAnswerMs = 2000;
 constexpr uint64_t kPauseMs = 2000;
 constexpr uint64_t kLongestWaitMs = 60000;
 // How long "there is nothing newer" or "it couldn't be told" stays true enough to show.
@@ -31,6 +32,12 @@ std::optional<std::array<uint64_t, 3>> version_numbers(const std::string &text) 
   if (part != numbers.size() - 1 || digits == 0) return std::nullopt;
   return numbers;
 }
+
+// In the order of UpdateState.
+constexpr const char *kStateNames[] = {"off",        "idle",      "checking",
+                                       "latest",     "check_failed", "available",
+                                       "installing", "ready",     "install_failed",
+                                       "cannot_replace"};
 }  // namespace
 
 Updates::Updates(bool possible, std::filesystem::path stamp, const std::string &running)
@@ -47,33 +54,36 @@ Updates::Updates(bool possible, std::filesystem::path stamp, const std::string &
   state_ = UpdateState::Available;
 }
 
-bool opens_menu_again(bool asked, uint64_t elapsed_ms, bool input) {
-  return asked && elapsed_ms <= kQuickAnswerMs && !input;
-}
-
 void Handover::begin(uint64_t now) {
   since_ = last_input_ = now;
-  swapped_ = false;
+  swapping_ = swapped_ = asked_ = false;
 }
 
 // The limit starts over, and the last input stays: the swap itself takes a while to type through.
 void Handover::swapped(uint64_t now) {
   since_ = now;
+  swapping_ = false;
   swapped_ = true;
 }
 
 Handover::Step Handover::tick(uint64_t now, bool input, bool busy) {
   if (input || busy) last_input_ = now;
-  if (busy) {
-    since_ = now;
-    return Step::Wait;
+  if (swapping_) return Step::Wait;
+  if (!asked_) {
+    if (busy) {
+      since_ = now;
+      return Step::Wait;
+    }
+    if (now - last_input_ < kPauseMs && now - since_ < kLongestWaitMs) return Step::Wait;
   }
-  if (now - last_input_ < kPauseMs && now - since_ < kLongestWaitMs) return Step::Wait;
-  return swapped_ ? Step::Quit : Step::Swap;
+  if (swapped_) return Step::Quit;
+  swapping_ = true;
+  return Step::Swap;
 }
 
 bool Updates::has_offer() const {
-  return state_ == UpdateState::Available || state_ == UpdateState::InstallFailed;
+  return state_ == UpdateState::Available || state_ == UpdateState::InstallFailed ||
+         state_ == UpdateState::CannotReplace;
 }
 
 std::optional<Date> Updates::last_try() const {
@@ -117,10 +127,12 @@ void Updates::checked(const CheckResult &result, Date now) {
   if (is_installing()) return;
   answered_ = now;
   if (result.found == Found::Newer) {
+    // Why this version couldn't be installed stays true.
     const bool failed_before =
-        state_ == UpdateState::InstallFailed && result.offer.version == offer_.version;
+        (state_ == UpdateState::InstallFailed || state_ == UpdateState::CannotReplace) &&
+        result.offer.version == offer_.version;
     offer_ = result.offer;
-    state_ = failed_before ? UpdateState::InstallFailed : UpdateState::Available;
+    if (!failed_before) state_ = UpdateState::Available;
   } else if (result.found == Found::Latest) {
     offer_ = {};
     state_ = asked_ ? UpdateState::Latest : UpdateState::Idle;
@@ -139,12 +151,12 @@ bool Updates::begin_install() {
 void Updates::installed(Installed result, const Offer &offer, Date now) {
   if (!offer.version.empty()) offer_ = offer;
   answered_ = now;
-  // After Done we wait to quit. Without a writable folder the user was sent to the download page.
+  // After Done we wait to quit.
   if (result == Installed::Done) state_ = UpdateState::Ready;
   if (result == Installed::Failed || result == Installed::Stranded) {
     state_ = UpdateState::InstallFailed;
   }
-  if (result == Installed::NotWritable) state_ = UpdateState::Available;
+  if (result == Installed::NotWritable) state_ = UpdateState::CannotReplace;
   if (result == Installed::NothingNewer) {
     offer_ = {};
     state_ = UpdateState::Latest;
@@ -153,11 +165,16 @@ void Updates::installed(Installed result, const Offer &offer, Date now) {
 }
 
 void Updates::expire(Date now) {
-  if (now - answered_ > kFreshAnswer) shown();
+  const bool answer = state_ == UpdateState::Latest || state_ == UpdateState::CheckFailed;
+  if (answer && now - answered_ > kFreshAnswer) state_ = UpdateState::Idle;
 }
 
-void Updates::shown() {
-  if (state_ == UpdateState::Latest || state_ == UpdateState::CheckFailed) state_ = UpdateState::Idle;
+std::string update_json(const Updates &updates) {
+  std::string json = std::string("{\"state\":\"") +
+                     kStateNames[static_cast<size_t>(updates.state())] + "\"";
+  const std::string &version = updates.offer().version;
+  if (!version.empty()) json += ",\"version\":" + json_quote(version);
+  return json + "}";
 }
 
 }  // namespace vkey

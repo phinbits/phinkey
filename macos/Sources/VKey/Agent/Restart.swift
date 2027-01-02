@@ -12,6 +12,10 @@ enum Restart {
     static let replacedName = CommandLine.arguments.first { $0.hasPrefix(replacedArgument) }
         .map { String($0.dropFirst(replacedArgument.count)) }
 
+    private static let updateAskedArgument = "--update-asked"
+    /// The user asked for the restart that followed an update, so they want to see how it went.
+    static let updateAsked = CommandLine.arguments.contains(updateAskedArgument)
+
     /// Ends this process if it was only started to answer `isNewCopyTrusted`.
     static func answerIfAsked() {
         if CommandLine.arguments.contains(trustArgument) { exit(AXIsProcessTrusted() ? 0 : 1) }
@@ -29,15 +33,17 @@ enum Restart {
     }
 
     /// The new copy starts once this one is gone: two would find each other and the new one would quit.
-    static func now(replaced: String? = nil) throws {
+    static func now(replaced: String? = nil, asked: Bool = false) throws {
+        // An update nobody asked for goes on quietly, without the settings window.
+        var arguments = [replaced.map { replacedArgument + $0 } ?? restartedArgument]
+        if asked { arguments.append(updateAskedArgument) }
         let starter = Process()
         starter.executableURL = URL(fileURLWithPath: "/bin/sh")
         starter.arguments = [
             "-c", "while kill -0 $0 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open -n \"$@\"",
             String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
-            // An update goes on quietly, without the settings window.
-            "--args", replaced.map { replacedArgument + $0 } ?? restartedArgument,
-        ]
+            "--args",
+        ] + arguments
         try starter.run()
         // The new copy opens its own.
         SettingsProcess.close()

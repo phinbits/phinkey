@@ -36,6 +36,8 @@ inline constexpr UINT_PTR kRecordingTimer = 3;
 inline constexpr UINT_PTR kMacroTimer = 4;
 // Waits for a pause in typing before an installed update restarts.
 inline constexpr UINT_PTR kRestartTimer = 5;
+// Looks for a newer version, if that is wanted and the last try is old.
+inline constexpr UINT_PTR kUpdateTimer = 6;
 // Posted when the macro file has changed. app.cpp uses the numbers below this one.
 inline constexpr UINT kMacroFileChanged = WM_APP + 7;
 // Posted when that can no longer be told, with the error.
@@ -44,6 +46,9 @@ inline constexpr UINT kMacroWatchEnded = WM_APP + 8;
 inline constexpr UINT kUpdateChecked = WM_APP + 9;
 inline constexpr UINT kUpdatePrepared = WM_APP + 10;
 inline constexpr UINT kUpdateSwapped = WM_APP + 11;
+// Posted for what the settings window asked, so that its answer is sent first.
+inline constexpr UINT kRestartAsked = WM_APP + 12;
+inline constexpr UINT kReleasesAsked = WM_APP + 13;
 
 class App {
  public:
@@ -74,9 +79,12 @@ class App {
   void set_app_language(UINT command, const std::string &app);
   void restart_elevated();
   void look_for_update(bool asked);
+  void look_if_due();
   void update_checked(LPARAM data);
   void install_offer();
   void update_prepared(LPARAM data);
+  // Into the downloaded version at once. Does nothing before there is one.
+  void restart_update();
   void hand_over();
   void swap_program();
   void update_swapped(LPARAM data);
@@ -86,9 +94,10 @@ class App {
   // Once typing works: the old program is of no more use.
   void remove_old_program();
   void open_releases();
-  // The click that the next answer belongs to.
-  void note_asked();
-  void show_menu_again(bool asked);
+  // What a menu or a box says about updates.
+  MenuState update_menu_state() const;
+  // Says in a box where the update stands, and does what is agreed to there. PhinKeyLite.exe only.
+  void tell_update();
 
   std::string answer(const Question &question);
   std::string status();
@@ -96,7 +105,7 @@ class App {
   std::string write_setting(const Change &change);
   std::string import_settings(const std::string &settings, bool &skipped);
   std::string draw_for_window(const Json &request);
-  void show_settings(const std::string &tab = {}, bool welcome = false);
+  void show_settings(const std::string &tab = {}, StartWindow how = StartWindow::Settings);
   void record_for_window(bool recording);
 
   void open_macro_file();
@@ -131,8 +140,7 @@ class App {
   std::string reported_save_problem_;
   Updates updates_;
   bool menu_open_ = false;
-  POINT menu_at_{};  // where the menu was opened last
-  uint64_t asked_at_ = 0;
+  bool asking_ = false;  // a box about the update is open
   Handover handover_;
   std::filesystem::path fresh_;
   std::shared_ptr<Swap> swap_;

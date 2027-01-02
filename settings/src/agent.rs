@@ -2,9 +2,11 @@
 
 use serde_json::Value;
 
+use crate::update::Update;
+
 #[cfg(test)]
 #[path = "agent_fake.rs"]
-mod fake;
+pub mod fake;
 #[cfg_attr(target_os = "macos", path = "agent_mac.rs")]
 #[cfg_attr(windows, path = "agent_windows.rs")]
 #[cfg_attr(test, allow(dead_code))]
@@ -23,8 +25,10 @@ pub struct Reading {
     /// The tab the menu asked for since the last reading.
     pub wanted_tab: Option<String>,
     pub has_log: bool,
-    /// Whether this build can update itself.
-    pub can_update: bool,
+    /// The version that runs.
+    pub version: String,
+    /// Nothing in a build that can't update itself.
+    pub update: Option<Update>,
 }
 
 pub fn read() -> Result<Reading, String> {
@@ -34,13 +38,16 @@ pub fn read() -> Result<Reading, String> {
     }
     let status = ask("status", &Value::Null)?;
     let text = |name: &str| status[name].as_str().map(str::to_owned);
+    let can_update = status["can_update"] == true;
+    let update = can_update.then(|| Update::read(&status["update"]));
     Ok(Reading {
         settings,
         problem: text("problem").unwrap_or_default(),
         is_trusted: status["trusted"] != false,
         wanted_tab: text("tab"),
         has_log: status["has_log"] == true,
-        can_update: status["can_update"] == true,
+        version: text("version").unwrap_or_default(),
+        update: update.transpose()?,
     })
 }
 

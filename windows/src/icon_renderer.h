@@ -17,11 +17,14 @@ class GdiPlus {
   ULONG_PTR token_ = 0;
 };
 
+// A mark in a corner: a warning that typing is blocked, or a dot for a newer version.
+enum class Badge { None, Warning, Newer };
+
 struct IconRequest {
   IconStyle style;
   int size = 16;
   bool light_taskbar = false;
-  bool warning = false;  // adds a badge
+  Badge badge = Badge::None;
 };
 
 struct DrawnIcon {

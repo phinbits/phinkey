@@ -61,7 +61,7 @@ private let someApp = (id: "a.b", name: "Some App")
     let menu = temp.menu(MenuState(app: someApp))
     #expect(titles(menu) == [
         "Tiếng Việt", "Tiếng Anh", "---", "VNI", "Telex", "---", "Khi gõ", "Chính tả", "Gõ tắt", "Phím tắt", "---",
-        "Thiết lập cho Some App", "Hệ thống", "---", "Cài đặt…", "---", "Thoát VKey",
+        "Thiết lập cho Some App", "Hệ thống", "---", "Cài đặt…", "---", "VKey ", "Thoát VKey",
     ])
     #expect(titles(find(menu, "Hệ thống")?.items ?? []) == [
         "Khởi động cùng máy", "---", "Âm thanh khi chuyển ngôn ngữ", "Hiện ổ khoá khi bàn phím bị khoá",
@@ -86,8 +86,10 @@ private let someApp = (id: "a.b", name: "Some App")
     let temp = TempCore()
     let without = temp.menu()
     #expect(find(without, "Tự kiểm tra bản mới") == nil && find(without, "Kiểm tra bản mới") == nil)
-    let menu = temp.menu(MenuState(update: .idle))
-    #expect(titles(menu).suffix(4) == ["Cài đặt…", "Kiểm tra bản mới", "---", "Thoát VKey"])
+    let menu = temp.menu(MenuState(version: "0.2.0", update: .idle))
+    #expect(titles(menu).suffix(5) == ["Cài đặt…", "Kiểm tra bản mới", "---", "VKey 0.2.0", "Thoát VKey"])
+    #expect(find(menu, "VKey 0.2.0")?.enabled == false)
+    #expect(find(temp.menu(MenuState(version: "0.2.0")), "VKey 0.2.0") != nil)
     #expect(find(menu, "Tự kiểm tra bản mới")?.checked == false)
     #expect(titles(find(menu, "Hệ thống")?.items ?? []).prefix(3) == ["Khởi động cùng máy", "Tự kiểm tra bản mới", "---"])
 }

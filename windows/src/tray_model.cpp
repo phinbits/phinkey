@@ -32,29 +32,25 @@ void add_update(std::vector<MenuItem> &items, const MenuState &state) {
     case UpdateState::Off:
       return;
     case UpdateState::Idle:
+    case UpdateState::Latest:
+    case UpdateState::CheckFailed:
       items.push_back(command(S_CHECK_UPDATE, kMenuCheckUpdate));
       return;
     case UpdateState::Checking:
       items.push_back({.text = S_CHECKING_UPDATE, .enabled = false});
       return;
-    case UpdateState::Latest:
-      items.push_back(command(S_UPDATE_LATEST, kMenuCheckUpdate));
-      return;
-    case UpdateState::CheckFailed:
-      items.push_back(command(S_CHECK_FAILED, kMenuCheckUpdate));
-      return;
     case UpdateState::Available:
-      items.push_back({.text = fill(S_UPDATE_TO, version), .command = kMenuInstallUpdate});
+    case UpdateState::CannotReplace:
+      items.push_back({.text = fill(S_UPDATE_TO, version), .command = kMenuShowUpdate});
       return;
     case UpdateState::Installing:
       items.push_back({.text = fill(S_UPDATING, version), .enabled = false});
       return;
     case UpdateState::Ready:
-      items.push_back({.text = fill(S_UPDATE_READY, version), .enabled = false});
+      items.push_back({.text = fill(S_UPDATE_RESTART, version), .command = kMenuRestartUpdate});
       return;
     case UpdateState::InstallFailed:
-      items.push_back(command(S_UPDATE_FAILED, kMenuInstallUpdate));
-      items.push_back(command(S_OPEN_RELEASES, kMenuReleases));
+      items.push_back(command(S_UPDATE_FAILED, kMenuShowUpdate));
   }
 }
 
@@ -83,8 +79,33 @@ TrayMenu tray_menu(const Core &core, const MenuState &state) {
   items.push_back(line());
   if (state.has_window) items.push_back(command(S_MENU_SETTINGS, kMenuSettings));
   add_update(items, state);
+  items.push_back({.text = fill(S_MENU_VERSION, widen(state.version)), .enabled = false});
   items.push_back(command(S_MENU_QUIT, kMenuQuit));
   return menu;
+}
+
+std::optional<UpdateBox> update_box(const MenuState &state) {
+  const std::wstring version = widen(state.new_version);
+  switch (state.update) {
+    case UpdateState::Latest:
+      return UpdateBox{fill(S_BOX_LATEST, widen(state.version))};
+    case UpdateState::CheckFailed:
+      return UpdateBox{S_BOX_CHECK_FAILED};
+    case UpdateState::Available:
+      return UpdateBox{fill(S_BOX_AVAILABLE, version, widen(state.version)), UpdateAction::Install};
+    case UpdateState::Ready:
+      return UpdateBox{fill(S_BOX_READY, version), UpdateAction::Restart};
+    case UpdateState::InstallFailed:
+      return UpdateBox{S_BOX_FAILED, UpdateAction::Install};
+    case UpdateState::CannotReplace:
+      return UpdateBox{S_BOX_CANNOT_REPLACE, UpdateAction::OpenReleases};
+    case UpdateState::Off:
+    case UpdateState::Idle:
+    case UpdateState::Checking:
+    case UpdateState::Installing:
+      break;
+  }
+  return std::nullopt;
 }
 
 }  // namespace vkey

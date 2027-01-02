@@ -30,6 +30,7 @@ mod shortcut_field;
 mod state;
 mod system;
 mod typing;
+mod update;
 #[cfg(test)]
 mod window_tests;
 

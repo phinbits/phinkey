@@ -99,6 +99,10 @@ private final class World {
     var opened: [URL] = []
     var restarts = 0
     var replaced = ""
+    /// Whether the last restart was one the user asked for.
+    var restartAsked = false
+    /// What runs again and again, with how long in between.
+    var timers: [(TimeInterval, () -> Void)] = []
     var restartFails = false
     /// Sees each wait for a pause.
     var onWait: () -> Void = {}
@@ -107,7 +111,6 @@ private final class World {
     var delay: TimeInterval = 0
     var sinceKey: TimeInterval = 1000
     var sinceClick: TimeInterval = 1000
-    var menus = 0
     var logged: [String] = []
     /// Stands for an open window or menu.
     var isBusy = false
@@ -141,9 +144,9 @@ private final class World {
                 return .success(got)
             },
             log: { [self] in logged.append($0) },
-            open: { [self] in opened.append($0) }, restart: { [self] name in
+            open: { [self] in opened.append($0) }, restart: { [self] name, asked in
                 if restartFails { throw AppSwap.Failure(step: "restart") }
-                (restarts, replaced) = (restarts + 1, name)
+                (restarts, replaced, restartAsked) = (restarts + 1, name, asked)
             }, now: { [self] in time },
             sinceKey: { [self] in sinceKey }, sinceClick: { [self] in sinceClick },
             background: { [self] in if isHeld { held.append($0) } else { $0() } }, main: { $0() })
@@ -155,9 +158,9 @@ private final class World {
             onWait()
             work()
         }
+        system.every = { [self] interval, work in timers.append((interval, work)) }
         let stamp = scratch.folder.appendingPathComponent("update-checked")
         let updater = Updater(key: key, running: "0.2.0", swap: swap, stamp: stamp, system: system)
-        updater.showMenu = { [self] in menus += 1 }
         updater.isBusy = { [self] in isBusy }
         return updater
     }
@@ -190,25 +193,31 @@ private func found(_ scratch: Scratch, _ change: (World) throws -> Void) throws 
     #expect(try found(scratch) { _ in } == .checkFailed)
 }
 
-@Test func theMenuLooksAtMostOnceADayAndOnlyWhenWanted() throws {
+@Test func anAutomaticLookRunsAtMostOnceADayAndOnlyWhenWanted() throws {
     let scratch = try Scratch()
     let world = World()
     let updater = try world.updater(scratch, app: scratch.folder)
-    updater.menuShown(automatic: false)
+    let (interval, hourPassed) = try #require(world.timers.first)
+    #expect(interval == 60 * 60 && world.timers.count == 1)
+    hourPassed()
+    updater.automatic = false
     #expect(world.requests.isEmpty)
     // Nothing is said about a look that nobody asked for.
-    updater.menuShown(automatic: true)
+    updater.automatic = true
     #expect(world.requests.count == 1 && updater.state == .idle)
     world.time += 24 * 60 * 60
-    updater.menuShown(automatic: true)
+    hourPassed()
+    updater.automatic = true
     #expect(world.requests.count == 1)
     world.time += 1
-    updater.menuShown(automatic: true)
+    hourPassed()
     #expect(world.requests.count == 2)
-    updater.check(asked: true)
-    #expect(updater.state == .checkFailed)
-    updater.menuShown(automatic: false)
-    #expect(updater.state == .idle)
+    updater.automatic = false
+    world.time += 24 * 60 * 60 + 1
+    hourPassed()
+    #expect(world.requests.count == 2)
+    updater.automatic = true
+    #expect(world.requests.count == 3)
 }
 
 /// A release of `image` as version 0.3.0.
@@ -223,12 +232,12 @@ private func publish(_ image: Data, to world: World, by scratch: Scratch, versio
 @Test func theTimeOfTheLastTryOutlivesTheApp() throws {
     let scratch = try Scratch()
     let world = World()
-    try world.updater(scratch, app: scratch.folder).menuShown(automatic: true)
+    try world.updater(scratch, app: scratch.folder).automatic = true
     #expect(world.requests.count == 1)
-    try world.updater(scratch, app: scratch.folder).menuShown(automatic: true)
+    try world.updater(scratch, app: scratch.folder).automatic = true
     #expect(world.requests.count == 1)
     world.time += 24 * 60 * 60 + 1
-    try world.updater(scratch, app: scratch.folder).menuShown(automatic: true)
+    try world.updater(scratch, app: scratch.folder).automatic = true
     #expect(world.requests.count == 2)
 }
 
@@ -238,11 +247,11 @@ private func publish(_ image: Data, to world: World, by scratch: Scratch, versio
     try world.publish(list("0.2.0"), by: scratch)
     let updater = try world.updater(scratch, app: scratch.folder)
     world.isHeld = true
-    updater.menuShown(automatic: true)
+    updater.automatic = true
     updater.check(asked: true)
     #expect(updater.state == .checking && world.held.count == 1)
     world.release()
-    #expect(updater.state == .latest && world.menus == 1)
+    #expect(updater.state == .latest)
 }
 
 @Test func aLookThatEndsDuringAnInstallChangesNothing() throws {
@@ -309,7 +318,7 @@ private func publish(_ image: Data, to world: World, by scratch: Scratch, versio
     let updater = try world.updater(scratch, app: installed)
     updater.check(asked: true)
     updater.install()
-    #expect(world.restarts == 1 && world.opened.isEmpty)
+    #expect(world.restarts == 1 && !world.restartAsked && world.opened.isEmpty)
     #expect(version(of: installed) == "0.3.0")
     // The old app stays until the new one, told its name, removes it.
     let folder = installed.deletingLastPathComponent()
@@ -481,7 +490,7 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     #expect(!swap.isPossible)
 }
 
-@Test func aFolderWeCantWriteToSendsToTheDownloadPage() throws {
+@Test func aFolderWeCantWriteToLeavesTheDownloadToTheUser() throws {
     let scratch = try Scratch()
     let installed = try scratch.app(in: "installed", version: "0.2.0")
     let world = World()
@@ -491,8 +500,12 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     try FileManager.default.setAttributes(
         [.posixPermissions: 0o500], ofItemAtPath: installed.deletingLastPathComponent().path)
     updater.install()
+    #expect(updater.state == .cannotReplace("0.3.0") && world.requests.count == 2 && world.opened.isEmpty)
+    // Another look at the same version doesn't take it back.
+    updater.check(asked: true)
+    #expect(updater.state == .cannotReplace("0.3.0"))
+    updater.openReleases()
     #expect(world.opened.map(\.absoluteString) == ["\(Updater.releases)/latest"])
-    #expect(updater.state == .available("0.3.0") && world.requests.count == 2)
 }
 
 @Test func aFatVolumeIsLeftToTheDownloadPage() throws {
@@ -525,50 +538,52 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     #expect(version(of: installed) == "0.2.0")
 }
 
-@Test func theMenuOpensAgainOnlyForAQuickAnswerToAQuestion() {
-    #expect(opensMenuAgain(after: 0, input: false))
-    #expect(opensMenuAgain(after: 2, input: false))
-    #expect(!opensMenuAgain(after: 2.1, input: false))
-    #expect(!opensMenuAgain(after: 1, input: true))
-}
-
-@Test func aLookAndAFailedInstallOpenTheMenuUnlessTheUserWentOn() throws {
-    let scratch = try Scratch()
-    let installed = try scratch.app(in: "installed", version: "0.2.0")
-    let world = World()
-    try world.publish(list("0.3.0"), by: scratch)
-    let updater = try world.updater(scratch, app: installed)
-    updater.menuShown(automatic: true)
-    #expect(world.menus == 0)
-    updater.check(asked: true)
-    #expect(world.menus == 1)
-    updater.install()
-    #expect(updater.state == .installFailed("0.3.0") && world.menus == 2)
-    world.delay = 3
-    updater.check(asked: true)
-    updater.install()
-    #expect(world.menus == 2)
-    world.delay = 0.5
-    world.sinceKey = 0.1
-    updater.check(asked: true)
-    #expect(world.menus == 2)
-    (world.sinceKey, world.sinceClick) = (1000, 0.1)
-    updater.check(asked: true)
-    #expect(world.menus == 2)
-    world.sinceClick = 1000
-    updater.check(asked: true)
-    #expect(world.menus == 3)
-}
-
 @Test func theMenuSaysWhereTheUpdateIs() {
     let titles = { (state: UpdateState) in updateItems(state).map(\.title) }
-    #expect(titles(.idle) == ["Kiểm tra bản mới"])
-    #expect(titles(.available("0.3.0")) == ["Cập nhật lên 0.3.0"])
-    #expect(titles(.installFailed("0.3.0")) == ["Chưa cập nhật được. Thử lại", "Mở trang tải về"])
+    for state in [UpdateState.idle, .latest, .checkFailed] {
+        #expect(titles(state) == ["Kiểm tra bản mới"])
+    }
+    #expect(titles(.checking) == ["Đang kiểm tra…"])
+    #expect(titles(.available("0.3.0")) == ["Cập nhật lên 0.3.0…"])
+    #expect(titles(.cannotReplace("0.3.0")) == ["Cập nhật lên 0.3.0…"])
+    #expect(titles(.installing("0.3.0")) == ["Đang tải bản 0.3.0…"])
+    #expect(titles(.ready("0.3.0")) == ["Khởi động lại để cập nhật 0.3.0"])
+    #expect(titles(.installFailed("0.3.0")) == ["Chưa cập nhật được…"])
     #expect(updateItems(.checking).allSatisfy { !$0.enabled })
     #expect(updateItems(.installing("0.3.0")).allSatisfy { !$0.enabled })
-    #expect(titles(.ready("0.3.0")) == ["Bản 0.3.0 đã sẵn sàng, sẽ cài khi bạn ngừng gõ hoặc đóng cài đặt"])
-    #expect(updateItems(.ready("0.3.0")).allSatisfy { !$0.enabled })
+    #expect(updateItems(.ready("0.3.0")).allSatisfy { $0.enabled })
+}
+
+@Test func theSettingsWindowIsToldTheStateAndTheNewerVersion() {
+    #expect(UpdateState.checkFailed.report == ["state": "check_failed"])
+    #expect(UpdateState.installFailed("0.3.0").report == ["state": "install_failed", "version": "0.3.0"])
+    #expect(UpdateState.cannotReplace("0.3.0").report == ["state": "cannot_replace", "version": "0.3.0"])
+}
+
+@Test func aNewerVersionMarksTheIconUnlessTypingIsBroken() {
+    #expect(Tray.mark(nil, newer: nil) == nil)
+    #expect(Tray.mark(nil, newer: "0.3.0") == .update)
+    #expect(Tray.mark(.warning, newer: "0.3.0") == .warning)
+    #expect(Tray.tooltip("VKey", newer: nil) == "VKey")
+    #expect(Tray.tooltip("VKey", newer: "0.3.0") == "VKey\nCó bản 0.3.0")
+    let icon = IconRenderer.barIcon(IconStyle(nil), vietnamese: true)
+    let dotted = IconRenderer.badged(icon, .update)
+    #expect(dotted.size.width > icon.size.width && dotted.isTemplate == icon.isTemplate)
+}
+
+@Test func everyNewStateIsSaid() throws {
+    let scratch = try Scratch()
+    let world = World()
+    try world.publish(list("0.3.0"), by: scratch)
+    let updater = try world.updater(scratch, app: scratch.folder)
+    var seen: [UpdateState] = []
+    updater.changed = { seen.append(updater.state) }
+    updater.check(asked: true)
+    updater.check(asked: true)
+    #expect(seen == [.checking, .available("0.3.0")])
+    try world.publish(list("0.2.0"), by: scratch)
+    updater.check(asked: true)
+    #expect(seen.last == .latest && seen.count == 3)
 }
 
 /// An updater with 0.3.0 found, ready to install it over 0.2.0.
@@ -626,6 +641,24 @@ private func found030(_ scratch: Scratch, _ world: World) throws -> (Updater, in
     #expect(waits == 8 && world.restarts == 1 && version(of: installed) == "0.3.0")
 }
 
+@Test func anAskedRestartWaitsForNothing() throws {
+    let scratch = try Scratch()
+    let world = World()
+    let (updater, installed) = try found030(scratch, world)
+    var waits = 0
+    (world.isBusy, world.sinceKey) = (true, 0)
+    // Nothing is ready yet, so this asks for nothing.
+    updater.restartNow()
+    world.onWait = {
+        waits += 1
+        #expect(version(of: installed) == "0.2.0")
+        if waits == 3 { updater.restartNow() }
+    }
+    updater.install()
+    #expect(waits == 3 && world.restarts == 1 && world.restartAsked)
+    #expect(version(of: installed) == "0.3.0")
+}
+
 @Test func quittingLeavesNothingOfAnUpdate() throws {
     for moment in ["during the download", "during the wait"] {
         let scratch = try Scratch()
@@ -650,7 +683,7 @@ private func found030(_ scratch: Scratch, _ world: World) throws -> (Updater, in
     try world.updater(scratch, app: scratch.folder).check(asked: true)
     let next = try world.updater(scratch, app: scratch.folder)
     #expect(next.state == .available("0.3.0"))
-    next.menuShown(automatic: true)
+    next.automatic = true
     #expect(world.requests.count == 2)
     // Not once there is none any more.
     try world.publish(list("0.2.0"), by: scratch)

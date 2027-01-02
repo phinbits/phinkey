@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::platform::Platform;
 use crate::state::{State, Tab};
+use crate::update::Update;
 use crate::{agent, page};
 
 struct Window(Runtime<State>);
@@ -149,6 +150,30 @@ impl Window {
     fn shows(&self, key: &str) -> bool {
         self.0.find(key).is_some()
     }
+
+    /// Has the window read what PhinKey now says of updates.
+    fn hear(&mut self, update: Value) {
+        agent::fake::say_update(update);
+        self.0.update(|state, _| {
+            state.follow(agent::read());
+        });
+        self.settle();
+    }
+
+    /// Every text and name on the page.
+    fn names(&self) -> Vec<String> {
+        let elements = self.0.elements().into_iter();
+        elements
+            .flat_map(|element| [element.text, element.accessible_name])
+            .flatten()
+            .collect()
+    }
+
+    fn is_disabled(&self, key: &str) -> bool {
+        let mut elements = self.0.elements().into_iter();
+        let found = elements.find(|element| element.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("no {key}")).disabled
+    }
 }
 
 /// What PhinKey holds, not the copy in the window.
@@ -164,11 +189,116 @@ fn saved(path: &str) -> Value {
 #[test]
 fn updates_are_offered_only_by_a_build_that_can_update() {
     let mut window = Window::open(Tab::System);
+    window.hear(Value::Null);
+    assert!(window.names().contains(&"PhinKey 0.1.0".to_owned()));
     assert!(!window.shows("check_updates"));
-    window.0.update(|state, _| state.can_update = true);
-    window.settle();
+    assert!(!window.shows("button-Kiểm tra bản mới"));
+    window.hear(json!({"state": "idle"}));
     window.click("check_updates");
     assert_eq!(saved("/check_updates"), json!(true));
+}
+
+/// The state, what is said of it, and its buttons with what each sends.
+type UpdateCase = (
+    &'static str,
+    Option<&'static str>,
+    &'static [(&'static str, Option<&'static str>)],
+);
+
+const UPDATE_CASES: &[UpdateCase] = &[
+    ("idle", None, &[("Kiểm tra bản mới", Some("check_update"))]),
+    (
+        "checking",
+        Some("Đang kiểm tra…"),
+        &[("Kiểm tra bản mới", None)],
+    ),
+    (
+        "latest",
+        Some("Đã là bản mới nhất"),
+        &[("Kiểm tra lại", Some("check_update"))],
+    ),
+    (
+        "check_failed",
+        Some("Chưa kiểm tra được"),
+        &[("Thử lại", Some("check_update"))],
+    ),
+    (
+        "available",
+        Some("Có bản 0.2.0"),
+        &[
+            ("Xem thay đổi", Some("open_releases")),
+            ("Cập nhật", Some("install_update")),
+        ],
+    ),
+    (
+        "installing",
+        Some("Đang tải bản 0.2.0…"),
+        &[("Cập nhật", None)],
+    ),
+    (
+        "ready",
+        Some("Bản 0.2.0 đã sẵn sàng"),
+        &[("Khởi động lại", Some("restart_update"))],
+    ),
+    (
+        "install_failed",
+        Some("Chưa cập nhật được"),
+        &[
+            ("Mở trang tải về", Some("open_releases")),
+            ("Thử lại", Some("install_update")),
+        ],
+    ),
+    (
+        "cannot_replace",
+        Some("Không thay được ứng dụng ở chỗ hiện tại. Hãy tải bản mới về."),
+        &[("Mở trang tải về", Some("open_releases"))],
+    ),
+];
+
+#[test]
+fn each_update_state_says_where_it_is_and_offers_what_to_do() {
+    let mut window = Window::open(Tab::System);
+    let mut check_places = Vec::new();
+    for (name, told, buttons) in UPDATE_CASES {
+        window.hear(json!({"state": name, "version": "0.2.0"}));
+        let names = window.names();
+        assert!(names.contains(&"PhinKey 0.1.0".to_owned()), "{name}");
+        if let Some(told) = told {
+            assert!(names.contains(&(*told).to_owned()), "{name}: {names:?}");
+        }
+        for (button, command) in *buttons {
+            let key = format!("button-{button}");
+            assert_eq!(window.is_disabled(&key), command.is_none(), "{name}");
+            window.click(&key);
+            let sent: Vec<String> = command.iter().map(|sent| (*sent).to_owned()).collect();
+            assert_eq!(agent::fake::commands(), sent, "{name}: {button}");
+        }
+        check_places.push(window.0.find("check_updates").expect("check_updates"));
+    }
+    assert!(
+        check_places.windows(2).all(|pair| pair[0] == pair[1]),
+        "{check_places:?}"
+    );
+}
+
+#[test]
+fn an_update_that_cannot_be_read_is_a_problem() {
+    for bad in [
+        json!({"state": "ready"}),
+        json!({"state": "soon"}),
+        json!(1),
+    ] {
+        assert!(Update::read(&bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_restart_into_a_newer_version_is_told() {
+    let mut state = State::sample();
+    state.tell_updated();
+    let message = state.message.expect("a message");
+    assert_eq!(message.text, "Đã cập nhật lên 0.1.0.");
+    assert!(!message.is_problem);
 }
 
 #[test]

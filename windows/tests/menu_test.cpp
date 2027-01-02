@@ -86,10 +86,12 @@ void the_menu_is_grouped_as_agreed() {
   TempSettings settings;
   std::string problem;
   Core core(settings.path, problem);
-  TrayMenu menu = tray_menu(core, {.app = "a.exe"});
+  TrayMenu menu = tray_menu(core, {.app = "a.exe", .version = "0.2.0"});
+  // The version is there in a build that can't update too.
+  CHECK(!find(menu.items, L"PhinKey 0.2.0")->enabled);
   CHECK(names(menu.items) ==
         L"Tiếng Việt|Tiếng Anh|---|VNI|Telex|---|Khi gõ|Chính tả|Gõ tắt|Phím tắt|---|"
-        L"Thiết lập cho a.exe|Hệ thống|---|Thoát|");
+        L"Thiết lập cho a.exe|Hệ thống|---|PhinKey 0.2.0|Thoát|");
   CHECK(names(find(menu.items, S_MENU_TYPING)->items) ==
         L"Đặt dấu tự do|Đặt dấu kiểu hoà, thuý|Tự viết hoa đầu câu|---|Tự chuyển sang tiếng Việt|"
         L"Nhớ ngôn ngữ của từng ứng dụng|Mặc định tiếng Việt|---|"

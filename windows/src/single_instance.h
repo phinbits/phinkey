@@ -20,4 +20,18 @@ class SingleInstance {
   bool owned_ = false;
 };
 
+// How a copy that quits for an update tells the one waiting in its place that the user asked for the
+// restart. Not an argument of that one: the user may ask after it was started.
+class AskedRestart {
+ public:
+  // The new copy makes it before it waits, so that it is there to be set, and drops it once read.
+  AskedRestart();
+  bool is_set() const;
+  // The old copy, right before it quits.
+  static void set();
+
+ private:
+  Handle event_;
+};
+
 }  // namespace vkey

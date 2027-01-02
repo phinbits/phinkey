@@ -10,21 +10,30 @@ enum IconRenderer {
     /// A long text or a wide picture must not push the other icons off the menu bar.
     private static let maxWidth: CGFloat = 72
 
-    /// Why typing doesn't work.
+    /// Why typing doesn't work, or that there is a newer version.
     enum Badge {
-        case locked, warning
+        case locked, warning, update
 
         fileprivate var symbol: String {
             switch self {
             case .locked: "lock.fill"
             case .warning: "exclamationmark.triangle.fill"
+            case .update: "circle.fill"
             }
+        }
+
+        /// A dot says less than a sign, so it is smaller.
+        fileprivate var pointSize: CGFloat { self == .update ? 6 : 9 }
+
+        fileprivate func description(of icon: NSImage) -> String {
+            guard self == .update else { return "\(appName) chưa gõ được" }
+            return "\(icon.accessibilityDescription ?? appName), có bản mới"
         }
     }
 
     /// Adds a badge in the bottom right corner. The icon gets wider, so that its letter stays readable.
     static func badged(_ icon: NSImage, _ badge: Badge) -> NSImage {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+        let configuration = NSImage.SymbolConfiguration(pointSize: badge.pointSize, weight: .bold)
         let symbol = NSImage(systemSymbolName: badge.symbol, accessibilityDescription: nil)!.withSymbolConfiguration(configuration)!
         // An icon with its own colours can't follow the menu bar, so its badge has to stand out on any.
         let mark = icon.isTemplate ? symbol : tinted(symbol, .systemYellow)
@@ -44,7 +53,7 @@ enum IconRenderer {
             return true
         }
         image.isTemplate = icon.isTemplate
-        image.accessibilityDescription = "\(appName) chưa gõ được"
+        image.accessibilityDescription = badge.description(of: icon)
         return image
     }
 

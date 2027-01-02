@@ -141,6 +141,8 @@ void the_window_opens_by_itself_only_when_there_is_something_to_show() {
   CHECK(at({L"--tray", true, false, false}) == StartWindow::None);
   CHECK(at({L"--replace", true, true, true}) == StartWindow::None);
   CHECK(at({L"", false, false, false}) == StartWindow::None);  // PhinKeyLite.exe has none
+  CHECK(at({L"--replace", true, true, false, true}) == StartWindow::Updated);
+  CHECK(at({L"--replace", false, true, false, true}) == StartWindow::None);
 }
 
 void an_icon_is_drawn_in_colours_that_can_be_read() {

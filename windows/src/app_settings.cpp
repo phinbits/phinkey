@@ -45,6 +45,18 @@ std::string App::answer(const Question &question) {
   }
   if (command == "draw_icon") return draw_for_window(Json::parse(question.value).value_or(Json{}));
   if (command == "show_log") return json_done(narrow(show_log(settings_path_)));
+  if (command == "check_update") {
+    look_for_update(true);
+    return json_answer("true");
+  }
+  if (command == "install_update") {
+    install_offer();
+    return json_answer("true");
+  }
+  if (command == "restart_update" || command == "open_releases") {
+    PostMessageW(window_, command == "open_releases" ? kReleasesAsked : kRestartAsked, 0, 0);
+    return json_answer("true");
+  }
   return json_error("Lệnh lạ: " + command + ".");
 }
 
@@ -53,8 +65,12 @@ std::string App::status() {
   const std::wstring name = front.name.empty() ? S_THIS_APP : front.name;
   const std::wstring problem = front.above_us ? fill(S_MENU_BLOCKED, name) : std::wstring();
   std::string status = "{\"trusted\":true,\"problem\":" + json_quote(narrow(problem)) +
-                       ",\"has_log\":" + (has_log(settings_path_) ? "true" : "false");
-  if (updates_.state() != UpdateState::Off) status += ",\"can_update\":true";
+                       ",\"has_log\":" + (has_log(settings_path_) ? "true" : "false") +
+                       ",\"version\":" + json_quote(APP_VERSION);
+  updates_.expire(Date::clock::now());
+  if (updates_.state() != UpdateState::Off) {
+    status += ",\"can_update\":true,\"update\":" + update_json(updates_);
+  }
   if (const std::optional<std::string> tab = settings_.take_request()) {
     status += ",\"tab\":" + json_quote(*tab);
   }
@@ -93,8 +109,8 @@ std::string App::draw_for_window(const Json &request) {
                      drawn.rgba + "\"}");
 }
 
-void App::show_settings(const std::string &tab, bool welcome) {
-  if (const std::wstring problem = settings_.show(tab, welcome); !problem.empty()) {
+void App::show_settings(const std::string &tab, StartWindow how) {
+  if (const std::wstring problem = settings_.show(tab, how); !problem.empty()) {
     show_problem(nullptr, fill(S_WINDOW_FAILED, problem));
   }
 }

@@ -26,10 +26,10 @@ void IconCache::follow_taskbar() {
   for (Icon &icon : icons_) icon.reset();
 }
 
-HICON IconCache::get(bool vietnamese, bool warning) {
-  Icon &icon = icons_[(vietnamese ? 1u : 0u) + (warning ? 2u : 0u)];
+HICON IconCache::get(bool vietnamese, Badge badge) {
+  Icon &icon = icons_[(vietnamese ? 1u : 0u) + 2 * static_cast<size_t>(badge)];
   if (!icon) {
-    IconRequest request{read_icon(core_, vietnamese), size_, light_, warning};
+    IconRequest request{read_icon(core_, vietnamese), size_, light_, badge};
     DrawnIcon drawn = draw_icon(request);
     problem_ = drawn.problem;
     if (!drawn.icon) {

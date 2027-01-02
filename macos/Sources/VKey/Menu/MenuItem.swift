@@ -22,5 +22,5 @@ enum MenuCommand {
     /// Writes one setting.
     case change([String], Any)
     case macroTable, settings, exportSettings, importSettings, showLog, quit
-    case checkUpdate, installUpdate, openReleases
+    case checkUpdate, showUpdate, restartUpdate
 }
