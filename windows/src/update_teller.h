@@ -5,6 +5,8 @@
 #include "tray_model.h"
 
 #include <functional>
+#include <optional>
+#include <utility>
 
 namespace vkey {
 
