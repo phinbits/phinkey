@@ -9,6 +9,9 @@
 namespace vkey {
 namespace {
 constexpr auto kDay = std::chrono::hours(24);
+// Between two looks of which the first got no answer. Under the hour of the timer that asks, which
+// would otherwise come a moment too early every other time.
+constexpr auto kRetryAfter = std::chrono::minutes(50);
 constexpr uint64_t kPauseMs = 2000;
 constexpr uint64_t kLongestWaitMs = 60000;
 // How long "there is nothing newer" or "it couldn't be told" stays true enough to show.
@@ -33,11 +36,31 @@ std::optional<std::array<uint64_t, 3>> version_numbers(const std::string &text) 
   return numbers;
 }
 
-// In the order of UpdateState.
-constexpr const char *kStateNames[] = {"off",        "idle",      "checking",
-                                       "latest",     "check_failed", "available",
-                                       "installing", "ready",     "install_failed",
-                                       "cannot_replace"};
+const char *state_name(UpdateState state) {
+  switch (state) {
+    case UpdateState::Off:
+      return "off";
+    case UpdateState::Idle:
+      return "idle";
+    case UpdateState::Checking:
+      return "checking";
+    case UpdateState::Latest:
+      return "latest";
+    case UpdateState::CheckFailed:
+      return "check_failed";
+    case UpdateState::Available:
+      return "available";
+    case UpdateState::Installing:
+      return "installing";
+    case UpdateState::Ready:
+      return "ready";
+    case UpdateState::InstallFailed:
+      return "install_failed";
+    case UpdateState::CannotReplace:
+      return "cannot_replace";
+  }
+  return "";  // no state is outside the list
+}
 }  // namespace
 
 Updates::Updates(bool possible, std::filesystem::path stamp, const std::string &running)
@@ -86,8 +109,8 @@ bool Updates::has_offer() const {
          state_ == UpdateState::CannotReplace;
 }
 
-std::optional<Date> Updates::last_try() const {
-  if (last_try_) return last_try_;
+std::optional<Date> Updates::last_answer() const {
+  if (last_answer_) return last_answer_;
   std::error_code error;
   const Date written = std::filesystem::last_write_time(stamp_, error);
   if (error) return std::nullopt;
@@ -95,18 +118,19 @@ std::optional<Date> Updates::last_try() const {
 }
 
 void Updates::write_stamp() const {
-  const std::optional<Date> tried = last_try();
+  const std::optional<Date> dated = last_answer();
   // When it can't be written we know it only until we quit.
   std::ofstream(stamp_, std::ios::trunc) << offer_.version;
   std::error_code ignored;
-  if (tried) std::filesystem::last_write_time(stamp_, *tried, ignored);
+  if (dated) std::filesystem::last_write_time(stamp_, *dated, ignored);
 }
 
 bool Updates::is_due(Date now, bool automatic) const {
   if (!automatic || state_ == UpdateState::Off || is_installing()) return false;
   if (looking_) return false;
-  const std::optional<Date> last = last_try();
   // A date ahead of the clock says nothing.
+  if (last_try_ && *last_try_ <= now && now - *last_try_ < kRetryAfter) return false;
+  const std::optional<Date> last = last_answer();
   return !last || now - *last > kDay || *last > now;
 }
 
@@ -118,12 +142,12 @@ bool Updates::begin_check(Date now, bool asked) {
   if (looking_) return false;
   looking_ = true;
   last_try_ = now;
-  write_stamp();
   return true;
 }
 
 void Updates::checked(const CheckResult &result, Date now) {
   looking_ = false;
+  if (result.found != Found::Nothing) last_answer_ = now;
   if (is_installing()) return;
   answered_ = now;
   if (result.found == Found::Newer) {
@@ -139,7 +163,8 @@ void Updates::checked(const CheckResult &result, Date now) {
   } else if (!has_offer()) {
     state_ = asked_ ? UpdateState::CheckFailed : UpdateState::Idle;
   }
-  write_stamp();
+  // A stamp written without an answer would be dated as if there had been one.
+  if (result.found != Found::Nothing) write_stamp();
 }
 
 bool Updates::begin_install() {
@@ -170,8 +195,7 @@ void Updates::expire(Date now) {
 }
 
 std::string update_json(const Updates &updates) {
-  std::string json = std::string("{\"state\":\"") +
-                     kStateNames[static_cast<size_t>(updates.state())] + "\"";
+  std::string json = std::string("{\"state\":\"") + state_name(updates.state()) + "\"";
   const std::string &version = updates.offer().version;
   if (!version.empty()) json += ",\"version\":" + json_quote(version);
   return json + "}";

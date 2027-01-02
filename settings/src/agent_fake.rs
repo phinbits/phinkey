@@ -13,8 +13,7 @@ thread_local! {
 }
 
 fn status(update: Value) -> Value {
-    let can_update = !update.is_null();
-    json!({"trusted": true, "problem": "", "version": "0.1.0", "can_update": can_update, "update": update})
+    json!({"trusted": true, "problem": "", "version": "0.1.0", "update": update})
 }
 
 /// What PhinKey says of updates from now on: nothing from a build that can't update.

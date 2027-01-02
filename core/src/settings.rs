@@ -53,7 +53,7 @@ pub struct Settings {
     pub lock_badge: bool,
     /// The shell writes what it does, but never what is typed, to a log file.
     pub debug_log: bool,
-    /// Looks for a newer version when the menu opens, at most once a day.
+    /// Looks for a newer version by itself, once a day.
     pub check_updates: bool,
     pub icon: Icon,
 }

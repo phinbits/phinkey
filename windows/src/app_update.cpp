@@ -72,7 +72,7 @@ void App::update_checked(LPARAM data) {
   const UpdateState state = updates_.state();
   // An install that began meanwhile says its own.
   const bool answers = state != UpdateState::Installing && state != UpdateState::Ready;
-  if (!kHasWindow && updates_.asked() && answers) tell_update();
+  if (!kHasWindow && updates_.asked() && answers) teller_.tell();
 }
 
 void App::install_offer() {
@@ -102,7 +102,7 @@ void App::update_prepared(LPARAM data) {
     // PhinKeyLite.exe asks below, and a no there means that nothing is swapped by itself.
     if (kHasWindow) SetTimer(window_, kRestartTimer, kRestartPollMs, nullptr);
   }
-  if (!kHasWindow) tell_update();
+  if (!kHasWindow) teller_.tell();
 }
 
 void App::restart_update() {
@@ -152,7 +152,12 @@ void App::update_swapped(LPARAM data) {
     // A click during the swap may have set it again.
     KillTimer(window_, kRestartTimer);
     updates_.installed(Installed::Failed, {}, Date::clock::now());
-    if (!kHasWindow) tell_update();
+    if (!kHasWindow) {
+      teller_.tell();
+    } else if (handover_.asked()) {
+      // The menu that was chosen from is gone: the window says what happened.
+      show_settings("system");
+    }
     return;
   }
   handover_.swapped(GetTickCount64());
@@ -169,19 +174,31 @@ MenuState App::update_menu_state() const {
   return state;
 }
 
-void App::tell_update() {
-  const std::optional<UpdateBox> box = update_box(update_menu_state());
-  if (!box || asking_) return;
-  const bool question = box->yes != UpdateAction::None;
-  // No is the default, as a box that comes after a download may meet someone typing.
-  const UINT kind =
-      question ? MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 : MB_OK | MB_ICONINFORMATION;
-  asking_ = true;
-  const int answer = MessageBoxW(nullptr, box->text.c_str(), S_APP, kind | MB_SETFOREGROUND);
-  asking_ = false;
-  // Quit may have been chosen while it waited. Each action checks that it still applies.
-  if (!tray_ || !question || answer != IDYES) return;
-  switch (box->yes) {
+UpdateTeller::Ports App::teller_ports() {
+  return {[this] { return update_box_now(); }, [this] { return menu_open_ || !tray_; },
+          [this](const UpdateBox &box) { return ask(box); },
+          [this](UpdateAction action) { act_on_update(action); }};
+}
+
+std::optional<UpdateBox> App::update_box_now() const {
+  // A restart that was asked for is under way: nothing is left to ask.
+  if (updates_.state() == UpdateState::Ready && handover_.asked()) return std::nullopt;
+  return update_box(update_menu_state());
+}
+
+// OK and Cancel, as their buttons have no letter that typing could press. Cancel is the default, as
+// a box that comes after a download may meet someone typing.
+bool App::ask(const UpdateBox &box) {
+  const UINT kind = box.yes == UpdateAction::None
+                        ? MB_OK | MB_ICONINFORMATION
+                        : MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2;
+  return MessageBoxW(nullptr, box.text.c_str(), S_APP, kind | MB_SETFOREGROUND) == IDOK;
+}
+
+void App::act_on_update(UpdateAction action) {
+  // Quit may have been chosen while the box waited.
+  if (!tray_) return;
+  switch (action) {
     case UpdateAction::None:
       return;
     case UpdateAction::Install:

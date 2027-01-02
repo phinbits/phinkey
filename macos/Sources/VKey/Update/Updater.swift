@@ -11,6 +11,8 @@ final class Updater {
         var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
         /// Takes the name under which the old app waits to be removed, and whether the user asked.
         var restart: (String, Bool) throws -> Void = { try Restart.now(replaced: $0, asked: $1) }
+        /// Opens the settings window where the update is.
+        var showUpdate: () -> Void = { SettingsProcess.show(.system) }
         var now: () -> TimeInterval = { Date().timeIntervalSinceReferenceDate }
         // Asked of macOS, so that keys and clicks themselves do nothing more.
         var sinceKey: () -> TimeInterval = { Updater.since(.keyDown) }
@@ -40,6 +42,9 @@ final class Updater {
     private static let day: TimeInterval = 24 * 60 * 60
     /// How often we see whether that day is over.
     private static let hour: TimeInterval = 60 * 60
+    /// When a look that failed may be tried again: short of an hour, as the hourly timer can fire late
+    /// once and on time the next.
+    private static let retry = 0.8 * hour
     /// An installed update waits for a pause in typing, but not for ever.
     private static let pause: TimeInterval = 2
     private static let longestWait: TimeInterval = 60
@@ -67,11 +72,14 @@ final class Updater {
     private let running: String
     private let swap: AppSwap
     private let system: System
-    /// Its date is the time of the last try, so that a restart doesn't look again, and it holds the
+    /// Its date is the time of the last answer, so that a restart doesn't look again, and it holds the
     /// newer version that was found, so that a restart still offers it.
     private let stamp: URL
     private var offer: Offer?
     private var lastTry: TimeInterval?
+    private var lastAnswer: TimeInterval?
+    /// The try that got none, until an answer comes.
+    private var failedTry: TimeInterval?
     private var isLooking = false
     /// Whether the user asked for the look that is running.
     private var isAsked = false
@@ -112,13 +120,18 @@ final class Updater {
     }
 
     private func lookIfDue() {
-        if automatic, isDue { check(asked: false) }
+        if automatic, !isLooking, isDue { check(asked: false) }
     }
 
     private var isDue: Bool {
-        guard let last = lastTry ?? stamped else { return true }
+        if let failedTry { return isOver(Updater.retry, since: failedTry) }
+        guard let last = lastAnswer ?? stamped else { return true }
+        return isOver(Updater.day, since: last)
+    }
+
+    private func isOver(_ time: TimeInterval, since last: TimeInterval) -> Bool {
         // A date ahead of the clock says nothing.
-        return system.now() - last > Updater.day || last > system.now()
+        system.now() - last > time || last > system.now()
     }
 
     private var stamped: TimeInterval? {
@@ -126,12 +139,13 @@ final class Updater {
         return written?.timeIntervalSinceReferenceDate
     }
 
-    /// When it can't be written we know it only until we quit.
-    private func writeStamp() {
-        let tried = lastTry ?? stamped ?? system.now()
+    /// Notes an answer and what is on offer since. When it can't be written we know it only until we
+    /// quit.
+    private func writeStamp(answered time: TimeInterval) {
+        (lastAnswer, failedTry) = (time, nil)
         FileManager.default.createFile(
             atPath: stamp.path, contents: offer.map { Data($0.version.utf8) },
-            attributes: [.modificationDate: Date(timeIntervalSinceReferenceDate: tried)])
+            attributes: [.modificationDate: Date(timeIntervalSinceReferenceDate: time)])
     }
 
     private var isInstalling: Bool {
@@ -150,7 +164,6 @@ final class Updater {
         guard !isLooking else { return }
         isLooking = true
         lastTry = system.now()
-        writeStamp()
         system.background { [self] in
             let found = look()
             system.main { [self] in checked(found) }
@@ -191,7 +204,11 @@ final class Updater {
         case .nothing:
             if offer == nil { current = asked ? .checkFailed : .idle }
         }
-        writeStamp()
+        if found == .nothing {
+            failedTry = lastTry
+        } else {
+            writeStamp(answered: lastTry ?? system.now())
+        }
     }
 
     /// Looks again first: the version on offer may have been replaced or withdrawn since.
@@ -212,7 +229,7 @@ final class Updater {
             }
             system.main { [self] in
                 (self.offer, current) = (newest, .installing(newest.version))
-                writeStamp()
+                writeStamp(answered: system.now())
             }
             let done = Result { try download(newest) }
             system.main { [self] in installed(done, newest) }
@@ -230,7 +247,7 @@ final class Updater {
     private func notInstalled(_ found: Found, _ offer: Offer) {
         if found == .latest {
             (self.offer, current) = (nil, .latest)
-            writeStamp()
+            writeStamp(answered: system.now())
         } else {
             current = .installFailed(offer.version)
         }
@@ -310,6 +327,14 @@ final class Updater {
         } else {
             current = .installFailed(offer.version)
         }
+        if restartAsked { sayRestartFailed() }
+    }
+
+    /// The menu that asked for the restart is closed, so nothing else would say it. Not while
+    /// quitting, which would leave the window behind.
+    private func sayRestartFailed() {
+        restartAsked = false
+        if !swap.underway.isOver { system.showUpdate() }
     }
 
     func openReleases() {

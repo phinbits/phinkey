@@ -38,8 +38,8 @@ pub fn read() -> Result<Reading, String> {
     }
     let status = ask("status", &Value::Null)?;
     let text = |name: &str| status[name].as_str().map(str::to_owned);
-    let can_update = status["can_update"] == true;
-    let update = can_update.then(|| Update::read(&status["update"]));
+    let update = status.get("update").filter(|update| !update.is_null());
+    let update = update.map(Update::read);
     Ok(Reading {
         settings,
         problem: text("problem").unwrap_or_default(),

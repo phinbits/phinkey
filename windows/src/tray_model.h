@@ -63,12 +63,14 @@ struct MenuState {
 
 TrayMenu tray_menu(const Core &core, const MenuState &state);
 
-// What yes does in a box about the update. None for one that only says something.
+// What agreeing to a box about the update does. None for one that only says something.
 enum class UpdateAction { None, Install, Restart, OpenReleases };
 
 struct UpdateBox {
   std::wstring text;
   UpdateAction yes = UpdateAction::None;
+
+  bool operator==(const UpdateBox &) const = default;
 };
 
 // For the edition without the settings window, where a box stands in for it. Nothing when the state

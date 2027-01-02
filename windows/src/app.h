@@ -19,6 +19,7 @@
 #include "tray_icon.h"
 #include "tray_model.h"
 #include "update_flow.h"
+#include "update_teller.h"
 #include "windows_keyboard.h"
 
 namespace vkey {
@@ -96,8 +97,11 @@ class App {
   void open_releases();
   // What a menu or a box says about updates.
   MenuState update_menu_state() const;
-  // Says in a box where the update stands, and does what is agreed to there. PhinKeyLite.exe only.
-  void tell_update();
+  // The boxes of PhinKeyLite.exe about the update: see UpdateTeller.
+  UpdateTeller::Ports teller_ports();
+  std::optional<UpdateBox> update_box_now() const;
+  bool ask(const UpdateBox &box);
+  void act_on_update(UpdateAction action);
 
   std::string answer(const Question &question);
   std::string status();
@@ -140,7 +144,7 @@ class App {
   std::string reported_save_problem_;
   Updates updates_;
   bool menu_open_ = false;
-  bool asking_ = false;  // a box about the update is open
+  UpdateTeller teller_;
   Handover handover_;
   std::filesystem::path fresh_;
   std::shared_ptr<Swap> swap_;

@@ -46,6 +46,7 @@ App::App(const std::wstring &settings_path)
       icons_(core_),
       updates_(can_update(),
                std::filesystem::path(settings_path).parent_path() / L"update-checked", APP_VERSION),
+      teller_(teller_ports()),
       swap_(make_swap()),
       queue_({[this](auto events) { send(events); }, [](uint32_t ms) { Sleep(ms); },
               front_window}),

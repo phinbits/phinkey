@@ -3,6 +3,7 @@
 #include "temp_settings.h"
 #include "tray_model.h"
 #include "update_flow.h"
+#include "update_teller.h"
 #include "wide_text.h"
 
 #include <chrono>
@@ -217,6 +218,11 @@ void a_held_download_is_written_again() {
   release.save_fails = [](int save) { return save == 2 || save == 3; };
   CHECK(at.update(release) == Installed::Done);
   CHECK(content(at.program) == kNewProgram && release.pauses == 2);
+  // The first one too: one failure doesn't make the place unwritable.
+  Installation other;
+  Release first;
+  first.save_fails = [](int save) { return save == 1; };
+  CHECK(other.update(first) == Installed::Done && first.pauses == 1);
 }
 
 void a_failed_way_back_keeps_the_old_program() {
@@ -405,11 +411,12 @@ void the_menu_looks_at_most_once_a_day_and_only_when_wanted() {
   const fs::path stamp = fs::path(temp.path).parent_path() / "update-checked";
   fs::create_directories(stamp.parent_path());
   const Date now = Date::clock::now();
+  fs::remove(stamp);
   Updates updates(true, stamp);
   CHECK(!updates.is_due(now, false) && updates.is_due(now, true));
   CHECK(updates.begin_check(now, false));
-  CHECK(updates.state() == UpdateState::Checking);
-  updates.checked({Found::Nothing}, now);
+  CHECK(updates.state() == UpdateState::Checking && !fs::exists(stamp));
+  updates.checked({Found::Latest}, now);
   CHECK(updates.state() == UpdateState::Idle);
   CHECK(!updates.is_due(now + kDay, true) && updates.is_due(now + kDay + kSecond, true));
   // The time outlives the program.
@@ -424,6 +431,116 @@ void the_menu_looks_at_most_once_a_day_and_only_when_wanted() {
   unwritten.checked({Found::Latest}, now);
   CHECK(!unwritten.is_due(now + kSecond, true));
   fs::remove(stamp);
+}
+
+void a_look_without_an_answer_does_not_use_up_the_day() {
+  constexpr auto kDay = std::chrono::hours(24);
+  constexpr auto kMinute = std::chrono::minutes(1);
+  TempSettings temp;
+  const fs::path stamp = fs::path(temp.path).parent_path() / "update-checked";
+  fs::create_directories(stamp.parent_path());
+  fs::remove(stamp);
+  const Date now = Date::clock::now();
+  Updates updates(true, stamp, "0.2.0");
+  CHECK(updates.begin_check(now, false));
+  updates.checked({Found::Nothing}, now);
+  CHECK(!fs::exists(stamp));
+  // The next tick of the hourly timer may come a moment early.
+  CHECK(!updates.is_due(now + 49 * kMinute, true) && updates.is_due(now + 59 * kMinute, true));
+  CHECK(Updates(true, stamp, "0.2.0").is_due(now, true));
+
+  CHECK(updates.begin_check(now, false));
+  updates.checked({Found::Newer, {"0.3.0", 1, kHash}}, now);
+  const Date answered = fs::last_write_time(stamp);
+  const Date later = now + kDay + kMinute;
+  CHECK(updates.begin_check(later, false));
+  updates.checked({Found::Nothing}, later);
+  // Neither the date of the last answer nor the version it gave is lost.
+  CHECK(fs::last_write_time(stamp) == answered);
+  CHECK(!updates.is_due(later + kMinute, true) && updates.is_due(later + 60 * kMinute, true));
+  Updates restarted(true, stamp, "0.2.0");
+  CHECK(restarted.offer().version == "0.3.0" && restarted.is_due(later, true));
+  // Nor does an install that fails count as an answer.
+  CHECK(restarted.begin_install());
+  restarted.installed(Installed::Failed, {}, later);
+  CHECK(fs::last_write_time(stamp) == answered);
+  fs::remove(stamp);
+}
+
+// The edition without the window, as far as its boxes go.
+struct Boxes {
+  std::optional<UpdateBox> now;
+  bool menu_open = false;
+  bool answer = false;
+  std::vector<std::wstring> shown;
+  std::vector<UpdateAction> done;
+  std::function<void()> while_open = [] {};
+  UpdateTeller teller{{[this] { return now; }, [this] { return menu_open; },
+                       [this](const UpdateBox &box) {
+                         shown.push_back(box.text);
+                         std::exchange(while_open, [] {})();
+                         return answer;
+                       },
+                       [this](UpdateAction action) { done.push_back(action); }}};
+};
+
+void a_box_waits_for_the_menu_to_close() {
+  Boxes boxes;
+  boxes.now = UpdateBox{L"available", UpdateAction::Install};
+  boxes.menu_open = true;
+  boxes.teller.tell();
+  boxes.teller.tell();
+  CHECK(boxes.shown.empty());
+  boxes.menu_open = false;
+  boxes.answer = true;
+  boxes.teller.resume();
+  boxes.teller.resume();
+  CHECK(boxes.shown.size() == 1 && boxes.done == std::vector{UpdateAction::Install});
+  // What was chosen in the menu left nothing to tell.
+  boxes.menu_open = true;
+  boxes.teller.tell();
+  boxes.menu_open = false;
+  boxes.now.reset();
+  boxes.teller.resume();
+  CHECK(boxes.shown.size() == 1);
+}
+
+void a_box_due_under_another_is_told_afterwards_if_it_says_something_else() {
+  Boxes boxes;
+  boxes.answer = true;
+  boxes.now = UpdateBox{L"available", UpdateAction::Install};
+  boxes.while_open = [&] { boxes.teller.tell(); };
+  boxes.teller.tell();
+  CHECK(boxes.shown.size() == 1 && boxes.done.size() == 1);
+
+  boxes.answer = false;
+  boxes.while_open = [&] {
+    boxes.now = UpdateBox{L"latest"};
+    boxes.teller.tell();
+    CHECK(boxes.shown.size() == 2);
+  };
+  boxes.teller.tell();
+  CHECK(boxes.shown == (std::vector<std::wstring>{L"available", L"available", L"latest"}));
+  CHECK(boxes.done.size() == 1);
+}
+
+void a_yes_to_what_no_longer_holds_does_nothing() {
+  Boxes boxes;
+  boxes.answer = true;
+  boxes.now = UpdateBox{L"failed", UpdateAction::Install};
+  boxes.while_open = [&] {
+    boxes.now = UpdateBox{L"cannot replace", UpdateAction::OpenReleases};
+    boxes.answer = true;
+  };
+  boxes.teller.tell();
+  // Told as it is now, and only a yes to that acts.
+  CHECK(boxes.shown == (std::vector<std::wstring>{L"failed", L"cannot replace"}));
+  CHECK(boxes.done == std::vector{UpdateAction::OpenReleases});
+  // A no to a box that changed by itself is the end of it.
+  boxes.answer = false;
+  boxes.while_open = [&] { boxes.now.reset(); };
+  boxes.teller.tell();
+  CHECK(boxes.shown.size() == 3 && boxes.done.size() == 1);
 }
 
 void asking_during_an_automatic_look_gets_its_answer() {
@@ -613,6 +730,10 @@ void update_tests() {
   an_install_takes_what_is_newest_now();
   only_old_leftovers_are_removed();
   asking_during_an_automatic_look_gets_its_answer();
+  a_look_without_an_answer_does_not_use_up_the_day();
+  a_box_waits_for_the_menu_to_close();
+  a_box_due_under_another_is_told_afterwards_if_it_says_something_else();
+  a_yes_to_what_no_longer_holds_does_nothing();
   the_swap_and_the_restart_each_wait_for_a_pause();
   a_folder_we_cant_write_to_is_left_alone();
   the_menu_looks_at_most_once_a_day_and_only_when_wanted();

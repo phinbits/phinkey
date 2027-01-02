@@ -71,6 +71,7 @@ void App::open_menu(POINT at) {
   // Stays set while a dialog waits, so that no second one can be opened.
   choose(command, menu, state.app);
   menu_open_ = false;
+  teller_.resume();
 }
 
 void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
@@ -99,7 +100,7 @@ void App::choose(UINT command, const TrayMenu &menu, const std::string &app) {
       if (kHasWindow) show_settings("system");
       return look_for_update(true);
     case kMenuShowUpdate:
-      return kHasWindow ? show_settings("system") : tell_update();
+      return kHasWindow ? show_settings("system") : teller_.tell();
     case kMenuRestartUpdate:
       return restart_update();
     case kMenuQuit:

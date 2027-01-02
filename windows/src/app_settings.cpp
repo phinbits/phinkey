@@ -69,7 +69,7 @@ std::string App::status() {
                        ",\"version\":" + json_quote(APP_VERSION);
   updates_.expire(Date::clock::now());
   if (updates_.state() != UpdateState::Off) {
-    status += ",\"can_update\":true,\"update\":" + update_json(updates_);
+    status += ",\"update\":" + update_json(updates_);
   }
   if (const std::optional<std::string> tab = settings_.take_request()) {
     status += ",\"tab\":" + json_quote(*tab);

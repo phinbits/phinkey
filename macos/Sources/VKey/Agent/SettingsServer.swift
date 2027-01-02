@@ -101,8 +101,9 @@ final class SettingsServer {
     private func status() -> [String: Any] {
         var status: [String: Any] = [
             "trusted": health.isTrusted, "problem": health.state.explanation ?? "",
-            "has_log": Log.exists, "can_update": updater != nil, "version": appVersion,
+            "has_log": Log.exists, "version": appVersion,
         ]
+        // Left out in a build that can't update itself.
         status["update"] = updater?.state.report
         status["tab"] = SettingsProcess.takeRequest()
         return status

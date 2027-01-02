@@ -69,8 +69,8 @@ class Handover {
 
 class Updates {
  public:
-  // The date of the stamp file is the time of the last try, so that a restart doesn't look again,
-  // and it holds the newer version that was found, so that a restart still offers it.
+  // The date of the stamp file is the time of the last look that got an answer, so that a restart
+  // doesn't look again, and it holds the newer version that was found, so that a restart still offers it.
   Updates(bool possible, std::filesystem::path stamp, const std::string &running = {});
 
   UpdateState state() const { return state_; }
@@ -78,7 +78,8 @@ class Updates {
   // Whether the user asked for the look that is running or ran last.
   bool asked() const { return asked_; }
 
-  // Returns whether to look now, without having been asked.
+  // Returns whether to look now, without having been asked: a day after the last answer, and after
+  // a look without one no sooner than about an hour later.
   bool is_due(Date now, bool automatic) const;
   // These return whether to start the work, and count it as started. A look that is running answers
   // for one asked during it.
@@ -95,14 +96,15 @@ class Updates {
   bool is_installing() const {
     return state_ == UpdateState::Installing || state_ == UpdateState::Ready;
   }
-  std::optional<Date> last_try() const;
+  std::optional<Date> last_answer() const;
   void write_stamp() const;
 
   UpdateState state_;
   std::filesystem::path stamp_;
   Offer offer_;
   std::optional<Date> last_try_;
-  Date answered_{};
+  std::optional<Date> last_answer_;  // also in the stamp, if that can be written
+  Date answered_{};                  // when what is shown became known
   bool looking_ = false;
   bool asked_ = false;
 };

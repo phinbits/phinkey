@@ -101,6 +101,8 @@ private final class World {
     var replaced = ""
     /// Whether the last restart was one the user asked for.
     var restartAsked = false
+    /// How often the settings window was opened to say what became of an update.
+    var shown = 0
     /// What runs again and again, with how long in between.
     var timers: [(TimeInterval, () -> Void)] = []
     var restartFails = false
@@ -147,7 +149,7 @@ private final class World {
             open: { [self] in opened.append($0) }, restart: { [self] name, asked in
                 if restartFails { throw AppSwap.Failure(step: "restart") }
                 (restarts, replaced, restartAsked) = (restarts + 1, name, asked)
-            }, now: { [self] in time },
+            }, showUpdate: { [self] in shown += 1 }, now: { [self] in time },
             sinceKey: { [self] in sinceKey }, sinceClick: { [self] in sinceClick },
             background: { [self] in if isHeld { held.append($0) } else { $0() } }, main: { $0() })
         // A wait moves the clock and the time since the last key on.
@@ -196,6 +198,7 @@ private func found(_ scratch: Scratch, _ change: (World) throws -> Void) throws 
 @Test func anAutomaticLookRunsAtMostOnceADayAndOnlyWhenWanted() throws {
     let scratch = try Scratch()
     let world = World()
+    try world.publish(list("0.2.0"), by: scratch)
     let updater = try world.updater(scratch, app: scratch.folder)
     let (interval, hourPassed) = try #require(world.timers.first)
     #expect(interval == 60 * 60 && world.timers.count == 1)
@@ -204,20 +207,53 @@ private func found(_ scratch: Scratch, _ change: (World) throws -> Void) throws 
     #expect(world.requests.isEmpty)
     // Nothing is said about a look that nobody asked for.
     updater.automatic = true
-    #expect(world.requests.count == 1 && updater.state == .idle)
+    #expect(world.requests.count == 2 && updater.state == .idle)
     world.time += 24 * 60 * 60
     hourPassed()
     updater.automatic = true
-    #expect(world.requests.count == 1)
+    #expect(world.requests.count == 2)
     world.time += 1
     hourPassed()
-    #expect(world.requests.count == 2)
+    #expect(world.requests.count == 4)
     updater.automatic = false
     world.time += 24 * 60 * 60 + 1
     hourPassed()
-    #expect(world.requests.count == 2)
+    #expect(world.requests.count == 4)
+    updater.automatic = true
+    #expect(world.requests.count == 6)
+}
+
+@Test func aFailedAutomaticLookIsTriedAgainAnHourLater() throws {
+    let scratch = try Scratch()
+    let world = World()
+    try world.publish(list("0.3.0"), by: scratch)
+    try world.updater(scratch, app: scratch.folder).check(asked: true)
+    let stamp = scratch.folder.appendingPathComponent("update-checked")
+    let stamped = {
+        try FileManager.default.attributesOfItem(atPath: stamp.path)[.modificationDate] as? Date
+    }
+    let answered = try stamped()
+    // Offline a day later.
+    world.time += 24 * 60 * 60 + 1
+    world.files = [:]
+    let updater = try world.updater(scratch, app: scratch.folder)
     updater.automatic = true
     #expect(world.requests.count == 3)
+    #expect(try stamped() == answered && String(contentsOf: stamp, encoding: .utf8) == "0.3.0")
+    let hourPassed = try #require(world.timers.last).1
+    world.time += 30 * 60
+    hourPassed()
+    #expect(world.requests.count == 3)
+    // One tick late by the timer's tolerance and the next on time are this far apart.
+    world.time += 24 * 60
+    try world.publish(list("0.3.0"), by: scratch)
+    hourPassed()
+    #expect(world.requests.count == 5)
+    #expect(try stamped() != answered)
+    // Answered, so a day again.
+    world.time += 60 * 60
+    hourPassed()
+    #expect(world.requests.count == 5)
 }
 
 /// A release of `image` as version 0.3.0.
@@ -229,16 +265,17 @@ private func publish(_ image: Data, to world: World, by scratch: Scratch, versio
     world.files["\(Updater.releases)/download/v\(version)/PhinKey.dmg"] = image
 }
 
-@Test func theTimeOfTheLastTryOutlivesTheApp() throws {
+@Test func theTimeOfTheLastAnswerOutlivesTheApp() throws {
     let scratch = try Scratch()
     let world = World()
-    try world.updater(scratch, app: scratch.folder).automatic = true
-    #expect(world.requests.count == 1)
-    try world.updater(scratch, app: scratch.folder).automatic = true
-    #expect(world.requests.count == 1)
-    world.time += 24 * 60 * 60 + 1
+    try world.publish(list("0.2.0"), by: scratch)
     try world.updater(scratch, app: scratch.folder).automatic = true
     #expect(world.requests.count == 2)
+    try world.updater(scratch, app: scratch.folder).automatic = true
+    #expect(world.requests.count == 2)
+    world.time += 24 * 60 * 60 + 1
+    try world.updater(scratch, app: scratch.folder).automatic = true
+    #expect(world.requests.count == 4)
 }
 
 @Test func askingDuringAnAutomaticLookGetsItsAnswer() throws {
@@ -380,9 +417,14 @@ private func publish(_ image: Data, to world: World, by scratch: Scratch, versio
     updater.check(asked: true)
     world.restartFails = true
     updater.install()
-    #expect(updater.state == .installFailed("0.3.0"))
+    #expect(updater.state == .installFailed("0.3.0") && world.shown == 0)
     #expect(version(of: installed) == "0.2.0")
     #expect(try contents(installed.deletingLastPathComponent()) == ["My Keyboard.app"])
+    // A restart that was asked for says so where it can be read.
+    world.sinceKey = 0
+    world.onWait = { updater.restartNow() }
+    updater.install()
+    #expect(updater.state == .installFailed("0.3.0") && world.shown == 1)
 }
 
 /// What the updater does, without the wait in between.
@@ -571,6 +613,16 @@ private func failedStep(_ swap: AppSwap, _ image: Data, _ offered: Offer) -> Str
     #expect(dotted.size.width > icon.size.width && dotted.isTemplate == icon.isTemplate)
 }
 
+@Test func aMarkedIconIsMadeOnce() {
+    let (vietnamese, english) = (NSImage(size: NSSize(width: 18, height: 18)), NSImage(size: NSSize(width: 18, height: 18)))
+    let icons = TrayIcons(vietnamese: vietnamese, english: english)
+    #expect(icons.picture(vietnamese: true, mark: nil) === vietnamese)
+    let dotted = icons.picture(vietnamese: true, mark: .update)
+    #expect(icons.picture(vietnamese: true, mark: .update) === dotted)
+    #expect(icons.picture(vietnamese: false, mark: .update) !== dotted)
+    #expect(icons.picture(vietnamese: true, mark: .warning) !== dotted)
+}
+
 @Test func everyNewStateIsSaid() throws {
     let scratch = try Scratch()
     let world = World()
@@ -657,6 +709,28 @@ private func found030(_ scratch: Scratch, _ world: World) throws -> (Updater, in
     updater.install()
     #expect(waits == 3 && world.restarts == 1 && world.restartAsked)
     #expect(version(of: installed) == "0.3.0")
+}
+
+@Test func anAskedRestartAfterTheSwapDoesntWaitForTheWindow() throws {
+    let scratch = try Scratch()
+    let world = World()
+    let (updater, installed) = try found030(scratch, world)
+    var waits = 0
+    world.sinceKey = 0
+    world.onWait = {
+        waits += 1
+        // The last wait before the swap.
+        if waits == 4 { world.isHeld = true }
+        if waits > 4 {
+            // Swapped, and the window holds the restart.
+            #expect(world.restarts == 0 && version(of: installed) == "0.3.0")
+            if waits == 7 { updater.restartNow() }
+        }
+    }
+    updater.install()
+    world.isBusy = true
+    world.release()
+    #expect(waits == 7 && world.isBusy && world.restarts == 1 && world.restartAsked)
 }
 
 @Test func quittingLeavesNothingOfAnUpdate() throws {
