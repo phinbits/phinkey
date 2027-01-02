@@ -2,9 +2,10 @@
 
 use std::fs;
 
-use rune::{Env, Key, KeyEvent, Mods, Runtime};
+use rune::{Env, Key, KeyEvent, Mods, Runtime, WheelEvent};
 use serde_json::{Value, json};
 
+use crate::platform::Platform;
 use crate::state::{State, Tab};
 use crate::{agent, page};
 
@@ -12,7 +13,12 @@ struct Window(Runtime<State>);
 
 impl Window {
     fn open(tab: Tab) -> Window {
+        Self::open_for(tab, Platform::current())
+    }
+
+    fn open_for(tab: Tab, platform: Platform) -> Window {
         let mut state = State::sample();
+        state.platform = platform;
         state.show(tab);
         let mut window = Window(Runtime::new(
             state,
@@ -20,6 +26,7 @@ impl Window {
             (page::WIDTH, 900.0),
             Env::new(false, 1.0),
         ));
+        window.0.set_system_reduced_motion(false);
         window.settle();
         window
     }
@@ -30,6 +37,48 @@ impl Window {
         }
     }
 
+    fn step_still(&mut self, action: &str) {
+        self.0.frame(0.016);
+        assert!(
+            !self.0.animating(),
+            "unexpected animation on Windows after {action} (next_wake={:?})",
+            self.0.next_wake()
+        );
+    }
+
+    fn hover_still(&mut self, key: &str) {
+        let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
+        self.0.pointer_move(x, y);
+        self.step_still(&format!("hover enter {key}"));
+        self.0.pointer_leave();
+        self.step_still(&format!("hover leave {key}"));
+    }
+
+    fn click_still(&mut self, key: &str) {
+        let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
+        self.0.pointer_move(x, y);
+        self.step_still(&format!("hover before click {key}"));
+        self.0.pointer_down(x, y);
+        self.step_still(&format!("pointer down {key}"));
+        self.0.pointer_up(x, y);
+        self.step_still(&format!("pointer up {key}"));
+    }
+
+    /// For a click that moves content. What is under the pointer changes, so Rune takes one more
+    /// frame to hover it; the next one must be still.
+    fn click_that_moves_content(&mut self, key: &str) {
+        let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
+        self.0.pointer_move(x, y);
+        self.step_still(&format!("hover before click {key}"));
+        self.0.pointer_down(x, y);
+        self.step_still(&format!("pointer down {key}"));
+        self.0.pointer_up(x, y);
+        self.0.frame(0.016);
+        self.step_still(&format!("pointer up {key}"));
+        self.0.pointer_leave();
+        self.step_still(&format!("pointer leave {key}"));
+    }
+
     fn click(&mut self, key: &str) {
         let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
         self.0.pointer_down(x, y);
@@ -37,8 +86,28 @@ impl Window {
         self.settle();
     }
 
+    /// Enough macros and apps for both lists to scroll.
+    fn fill_lists(&mut self) {
+        self.0.update(|state, _| {
+            let mut macros = serde_json::Map::new();
+            for i in 0..15 {
+                macros.insert(format!("m{i:02}"), json!(format!("Macro {i}")));
+            }
+            state.change(&["macros"], Value::Object(macros));
+            let mut apps = state.get("apps").as_object().cloned().unwrap_or_default();
+            for i in 0..12 {
+                apps.insert(
+                    format!("app{i:02}.exe"),
+                    json!({"vietnamese": true, "pinned": true}),
+                );
+            }
+            state.change(&["apps"], Value::Object(apps));
+        });
+        self.settle();
+    }
+
     /// The page sees every key before the controls do, as `main` sets it up.
-    fn press(&mut self, key: Key) {
+    fn send_key(&mut self, key: Key) {
         let event = KeyEvent {
             key,
             mods: Mods::default(),
@@ -48,12 +117,27 @@ impl Window {
         if !taken {
             self.0.key(event);
         }
+    }
+
+    fn press(&mut self, key: Key) {
+        self.send_key(key);
         self.settle();
+    }
+
+    fn press_still(&mut self, key: Key, action: &str) {
+        self.send_key(key);
+        self.step_still(action);
     }
 
     fn write(&mut self, text: &str) {
         for letter in text.chars() {
             self.press(Key::Text(letter.into()));
+        }
+    }
+
+    fn write_still(&mut self, text: &str, action: &str) {
+        for letter in text.chars() {
+            self.press_still(Key::Text(letter.into()), action);
         }
     }
 
@@ -299,4 +383,144 @@ fn settings_are_replaced_only_after_a_yes() {
         assert_eq!(saved("/method"), method);
     }
     fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn windows_disables_animations_across_tabs_and_controls() {
+    let mut state = State::sample();
+    state.platform = Platform::Windows;
+    let mut window = Window(Runtime::new(
+        state,
+        page::view,
+        (page::WIDTH, 900.0),
+        Env::new(false, 1.0),
+    ));
+    window.0.set_system_reduced_motion(false);
+    window.step_still("initial mount");
+    assert!(
+        window.0.reduced_motion(),
+        "Windows view must enable Rune reduced_motion (disabling caret blink and scroll glide)"
+    );
+
+    // Tab switches: Typing -> Macros -> Apps -> System -> Typing.
+    for tab in ["Gõ tắt", "Ứng dụng", "Hệ thống", "Gõ"] {
+        window.click_still(tab);
+    }
+
+    // Hover and toggle Checkbox, press shortcut field, focus text_input.
+    window.hover_still("free_marking");
+    window.click_still("free_marking");
+    window.click_still("switch_hotkey");
+    window.press_still(Key::Escape, "cancel shortcut recording");
+    window.click_still("sample");
+    window.write_still("a", "typing in sample text_input");
+
+    // Popup press down/up + resolve, and button hover/press.
+    window.click_still("Ứng dụng");
+    window.click_still("per_app_memory");
+    window.click_still("popup-Ngôn ngữ của com.googlecode.iterm2");
+    window
+        .0
+        .resolve_popup(Some("vietnamese"))
+        .expect("an open menu");
+    window.step_still("resolve popup");
+
+    window.click_still("Hệ thống");
+    window.hover_still("button-Tuỳ chỉnh…");
+    window.click_still("button-Tuỳ chỉnh…");
+    window.click_still("button-Xong");
+}
+
+#[test]
+fn windows_disables_animations_for_macros() {
+    let mut window = Window::open_for(Tab::Macros, Platform::Windows);
+    // Test editor mount/unmount with 4 macros (no offscreen virtual rows).
+    window.click_that_moves_content("vn/edit");
+    window.click_that_moves_content("button-Huỷ");
+
+    window.fill_lists();
+    window.hover_still("button-Thêm");
+    window.hover_still("m00");
+    window.click_still("macro-search");
+    window.step_still("focus macro-search");
+
+    // Add, cancel, re-add, save, and delete a macro (GrowthSpec + virtual_rows + editor mount/unmount).
+    window.click_that_moves_content("button-Thêm");
+    window.click_that_moves_content("button-Huỷ");
+    window.click_that_moves_content("button-Thêm");
+    window.write_still("zz", "typing macro key");
+    window.click_that_moves_content("macro-text");
+    window.write_still("Zebra", "typing macro text");
+    window.press_still(Key::Enter, "save macro");
+    window.click_that_moves_content("m00/remove");
+    window.click_that_moves_content("Xoá");
+}
+
+#[test]
+fn windows_scrolls_the_macro_list_at_once() {
+    let mut window = Window::open_for(Tab::Macros, Platform::Windows);
+    window.fill_lists();
+    // Wheel scroll in macro-list must land in full on frame 1 (no multi-frame wheel glide).
+    let (mx, my) = window.0.find("macro-list").expect("macro-list");
+    let before_y = window.0.find("m02").expect("m02").1;
+    window
+        .0
+        .wheel_event(WheelEvent::new(0.0, -40.0).at(mx, my).notch(true));
+    window.0.frame(0.016);
+    let after_first_y = window.0.find("m02").expect("m02").1;
+    assert!(
+        after_first_y < before_y,
+        "macro-list notch wheel must land on the first frame"
+    );
+    // One follow-up frame hydrates newly visible virtual_rows; scroll offset must not continue gliding.
+    window.step_still("macro-list after overscan hydration");
+    assert_eq!(
+        window.0.find("m02").expect("m02").1,
+        after_first_y,
+        "macro-list notch wheel must not keep gliding across frames on Windows"
+    );
+}
+
+#[test]
+fn windows_scrolls_the_app_list_at_once() {
+    let mut window = Window::open_for(Tab::Apps, Platform::Windows);
+    window.fill_lists();
+    let (ax, ay) = window.0.find("app-list").expect("app-list");
+    let app_before_y = window.0.find("app02.exe").expect("app02.exe").1;
+    window.0.pointer_move(ax, ay);
+    window.step_still("hover app-list");
+    window
+        .0
+        .wheel_event(WheelEvent::new(0.0, -40.0).at(ax, ay).notch(true));
+    window.step_still("notch wheel on app-list");
+    let app_first_y = window.0.find("app02.exe").expect("app02.exe").1;
+    assert!(
+        app_first_y < app_before_y,
+        "app-list notch wheel must land on the first frame"
+    );
+    window.step_still("app-list stays landed");
+    assert_eq!(
+        window.0.find("app02.exe").expect("app02.exe").1,
+        app_first_y,
+        "app-list notch wheel must not keep gliding across frames on Windows"
+    );
+    window.0.wheel(ax, ay, -40.0);
+    window.step_still("wheel on app-list");
+}
+
+#[test]
+fn mac_still_animates_on_interactive_changes() {
+    let mut window = Window::open_for(Tab::Typing, Platform::Mac);
+    assert!(
+        !window.0.reduced_motion(),
+        "macOS view must not force Rune reduced_motion"
+    );
+    let (x, y) = window.0.find("free_marking").expect("free_marking");
+    window.0.pointer_down(x, y);
+    window.0.pointer_up(x, y);
+    window.0.frame(0.016);
+    assert!(
+        window.0.animating(),
+        "macOS should still animate control transitions"
+    );
 }

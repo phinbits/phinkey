@@ -1,12 +1,13 @@
 //! The window: its tabs, and what PhinKey has to say above them.
 
-use rune::{Cx, El, col, row, text};
+use rune::{Anim, Cx, El, Spring, col, row, text};
 use serde_json::Value;
 
 use crate::agent;
 use crate::controls::button;
 use crate::look::{APART, CORNER, INSET, Look, NEAR, body};
 use crate::parts::tabs;
+use crate::platform::Platform;
 use crate::shortcut;
 use crate::state::{Message, State, Tab, Waiting};
 use crate::{apps, macros, system, typing};
@@ -14,21 +15,32 @@ use crate::{apps, macros, system, typing};
 pub const WIDTH: f32 = 560.0;
 
 pub fn view(state: &State, cx: &mut Cx<State>) -> El {
-    let look = &Look::new(cx.system_dark());
+    let is_windows = state.platform == Platform::Windows;
+    if is_windows {
+        cx.reduced_motion(true);
+    }
+    let look = &Look::new(cx.system_dark(), state.platform);
     let page = match state.tab {
         Tab::Typing => typing::page(state, look),
         Tab::Macros => macros::page(state, look),
         Tab::Apps => apps::page(state, look),
         Tab::System => system::page(state, look),
     };
-    col()
+    let root = col()
         .w_full()
         .padding(APART)
         .gap(APART)
         .fill(look.page)
         .child(tabs(state.tab, look))
         .children(notices(state, look))
-        .children(page)
+        .children(page);
+    if is_windows {
+        root.instant_changes()
+            .motion(Spring::NONE)
+            .hover_motion_within(Anim::INSTANT, Anim::INSTANT)
+    } else {
+        root
+    }
 }
 
 /// Whatever needs the user first: what stops PhinKey from typing, a question, then news.

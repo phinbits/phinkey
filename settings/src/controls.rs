@@ -50,6 +50,12 @@ pub fn segments(
     segments
 }
 
+/// Adds hover and press colours, applying the kit's press motion when set.
+pub fn pressable(el: El, look: &Look) -> El {
+    look.kit
+        .apply_press_motion(el.hover(look.kit.c.hover).press(look.kit.c.pressed))
+}
+
 /// Shows its value and opens the system's own menu to pick another.
 pub fn popup(
     label: &str,
@@ -71,23 +77,24 @@ pub fn popup(
             }
         });
     };
-    row()
-        .key(key)
-        .role("button")
-        .label(format!("{label}: {value}"))
-        .focusable(true)
-        .h(CONTROL)
-        .px(NEAR)
-        .gap(NEAR)
-        .center_y()
-        .radius(CONTROL_CORNER)
-        .border(1.0, look.control_edge)
-        .hover(look.kit.c.hover)
-        .press(look.kit.c.pressed)
-        .on_press(open)
-        .child(text(value).font(body()).color(look.text).a11y_hidden())
-        .child(spacer())
-        .child(text("▾").font(caption()).color(look.quiet).a11y_hidden())
+    pressable(
+        row()
+            .key(key)
+            .role("button")
+            .label(format!("{label}: {value}"))
+            .focusable(true)
+            .h(CONTROL)
+            .px(NEAR)
+            .gap(NEAR)
+            .center_y()
+            .radius(CONTROL_CORNER)
+            .border(1.0, look.control_edge)
+            .on_press(open)
+            .child(text(value).font(body()).color(look.text).a11y_hidden())
+            .child(spacer())
+            .child(text("▾").font(caption()).color(look.quiet).a11y_hidden()),
+        look,
+    )
 }
 
 /// The one thing to do next is filled; every other button is not.
@@ -112,22 +119,23 @@ pub fn button(name: &str, is_main: bool, look: &Look) -> El {
     if is_main {
         return button;
     }
-    button.hover(look.kit.c.hover).press(look.kit.c.pressed)
+    pressable(button, look)
 }
 
 /// Only a sign, for what repeats in every row. Its name is read aloud and shown as help.
 pub fn small_button(sign: &'static str, name: &str, look: &Look) -> El {
-    row()
-        .role("button")
-        .label(name.to_owned())
-        .help(name.to_owned())
-        .focusable(true)
-        .size(CONTROL, CONTROL)
-        .center()
-        .radius(CONTROL_CORNER)
-        .hover(look.kit.c.hover)
-        .press(look.kit.c.pressed)
-        .child(text(sign).font(caption()).color(look.quiet).a11y_hidden())
+    pressable(
+        row()
+            .role("button")
+            .label(name.to_owned())
+            .help(name.to_owned())
+            .focusable(true)
+            .size(CONTROL, CONTROL)
+            .center()
+            .radius(CONTROL_CORNER)
+            .child(text(sign).font(caption()).color(look.quiet).a11y_hidden()),
+        look,
+    )
 }
 
 /// A field of one line. The caller says where its text is kept.

@@ -43,8 +43,14 @@ pub fn page(state: &State, look: &Look) -> Vec<El> {
         Check::new("macros_in_english", "Vẫn gõ tắt khi tắt tiếng Việt").under(0, is_on);
     let options = columns(main.build(state, look), in_english.build(state, look));
     let mut page = vec![group([options], look), tools(state, look)];
-    page.extend(state.macros.draft.as_ref().map(|draft| editor(draft, look)));
-    page.push(list(state, look));
+    page.extend(
+        state
+            .macros
+            .draft
+            .as_ref()
+            .map(|draft| editor(draft, look).key("macro-editor")),
+    );
+    page.push(list(state, look).key("macro-list-group"));
     page
 }
 
@@ -91,12 +97,12 @@ fn list(state: &State, look: &Look) -> El {
         return empty_list(reason, look);
     }
     let height = (rows.len() as f32 * ROW).min(TALLEST);
-    let (keys, dark) = (rows.clone(), look.dark);
+    let (keys, dark, platform) = (rows.clone(), look.dark, state.platform);
     let list = col().w_full().growth(GrowthSpec::default()).virtual_rows(
         rows.len(),
         ROW,
         move |_: &State, i| keys[i].key.clone().into(),
-        move |state: &State, i| line(&rows[i], i > 0, state, &Look::new(dark)),
+        move |state: &State, i| line(&rows[i], i > 0, state, &Look::new(dark, platform)),
     );
     let list = col()
         .key("macro-list")
