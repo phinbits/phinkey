@@ -63,12 +63,7 @@ impl Look {
         });
         if platform == Platform::Windows {
             kit.motion.control = Spring::NONE;
-            kit.motion.overlay = Spring::NONE;
-            kit.motion.disclosure = Spring::NONE;
-            kit.motion = kit
-                .motion
-                .hover_motion(Anim::INSTANT, Anim::INSTANT)
-                .press_motion(Anim::INSTANT, Anim::INSTANT);
+            kit.motion = kit.motion.press_motion(Anim::INSTANT, Anim::INSTANT);
         }
         Look {
             dark,

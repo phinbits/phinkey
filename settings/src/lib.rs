@@ -73,7 +73,7 @@ pub fn run() {
     #[cfg(windows)]
     let app = {
         center_windows::start();
-        app.centered().wheel_glide(false)
+        app.centered()
     };
     // PhinKey chooses the screen on macOS too, and passes its visible area.
     #[cfg(target_os = "macos")]

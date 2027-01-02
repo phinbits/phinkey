@@ -27,9 +27,6 @@ impl Window {
             Env::new(false, 1.0),
         ));
         window.0.set_system_reduced_motion(false);
-        if platform == Platform::Windows {
-            window.0.set_wheel_glide(false);
-        }
         window.settle();
         window
     }
@@ -67,21 +64,45 @@ impl Window {
         self.step_still(&format!("pointer up {key}"));
     }
 
-    fn click_and_leave_still(&mut self, key: &str) {
+    /// For a click that moves content. What is under the pointer changes, so Rune takes one more
+    /// frame to hover it; the next one must be still.
+    fn click_that_moves_content(&mut self, key: &str) {
         let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
         self.0.pointer_move(x, y);
         self.step_still(&format!("hover before click {key}"));
         self.0.pointer_down(x, y);
         self.step_still(&format!("pointer down {key}"));
         self.0.pointer_up(x, y);
+        self.0.frame(0.016);
+        self.step_still(&format!("pointer up {key}"));
         self.0.pointer_leave();
-        self.step_still(&format!("pointer up+leave {key}"));
+        self.step_still(&format!("pointer leave {key}"));
     }
 
     fn click(&mut self, key: &str) {
         let (x, y) = self.0.find(key).unwrap_or_else(|| panic!("no {key}"));
         self.0.pointer_down(x, y);
         self.0.pointer_up(x, y);
+        self.settle();
+    }
+
+    /// Enough macros and apps for both lists to scroll.
+    fn fill_lists(&mut self) {
+        self.0.update(|state, _| {
+            let mut macros = serde_json::Map::new();
+            for i in 0..15 {
+                macros.insert(format!("m{i:02}"), json!(format!("Macro {i}")));
+            }
+            state.change(&["macros"], Value::Object(macros));
+            let mut apps = state.get("apps").as_object().cloned().unwrap_or_default();
+            for i in 0..12 {
+                apps.insert(
+                    format!("app{i:02}.exe"),
+                    json!({"vietnamese": true, "pinned": true}),
+                );
+            }
+            state.change(&["apps"], Value::Object(apps));
+        });
         self.settle();
     }
 
@@ -375,7 +396,6 @@ fn windows_disables_animations_across_tabs_and_controls() {
         Env::new(false, 1.0),
     ));
     window.0.set_system_reduced_motion(false);
-    window.0.set_wheel_glide(false);
     window.step_still("initial mount");
     assert!(
         window.0.reduced_motion(),
@@ -412,46 +432,34 @@ fn windows_disables_animations_across_tabs_and_controls() {
 }
 
 #[test]
-fn windows_disables_animations_for_macros_and_scrolling() {
+fn windows_disables_animations_for_macros() {
     let mut window = Window::open_for(Tab::Macros, Platform::Windows);
     // Test editor mount/unmount with 4 macros (no offscreen virtual rows).
-    window.click_and_leave_still("vn/edit");
-    window.click_and_leave_still("button-Huỷ");
+    window.click_that_moves_content("vn/edit");
+    window.click_that_moves_content("button-Huỷ");
 
-    // Seed enough macros and apps so both lists overflow and scroll.
-    window.0.update(|state, _| {
-        let mut macros = serde_json::Map::new();
-        for i in 0..15 {
-            macros.insert(format!("m{i:02}"), json!(format!("Macro {i}")));
-        }
-        state.change(&["macros"], Value::Object(macros));
-        let mut apps = state.get("apps").as_object().cloned().unwrap_or_default();
-        for i in 0..12 {
-            apps.insert(
-                format!("app{i:02}.exe"),
-                json!({"vietnamese": true, "pinned": true}),
-            );
-        }
-        state.change(&["apps"], Value::Object(apps));
-    });
-    window.settle();
-
+    window.fill_lists();
     window.hover_still("button-Thêm");
     window.hover_still("m00");
     window.click_still("macro-search");
     window.step_still("focus macro-search");
 
     // Add, cancel, re-add, save, and delete a macro (GrowthSpec + virtual_rows + editor mount/unmount).
-    window.click_and_leave_still("button-Thêm");
-    window.click_and_leave_still("button-Huỷ");
-    window.click_and_leave_still("button-Thêm");
+    window.click_that_moves_content("button-Thêm");
+    window.click_that_moves_content("button-Huỷ");
+    window.click_that_moves_content("button-Thêm");
     window.write_still("zz", "typing macro key");
-    window.click_and_leave_still("macro-text");
+    window.click_that_moves_content("macro-text");
     window.write_still("Zebra", "typing macro text");
     window.press_still(Key::Enter, "save macro");
-    window.click_and_leave_still("m00/remove");
-    window.click_and_leave_still("Xoá");
+    window.click_that_moves_content("m00/remove");
+    window.click_that_moves_content("Xoá");
+}
 
+#[test]
+fn windows_scrolls_the_macro_list_at_once() {
+    let mut window = Window::open_for(Tab::Macros, Platform::Windows);
+    window.fill_lists();
     // Wheel scroll in macro-list must land in full on frame 1 (no multi-frame wheel glide).
     let (mx, my) = window.0.find("macro-list").expect("macro-list");
     let before_y = window.0.find("m02").expect("m02").1;
@@ -471,9 +479,12 @@ fn windows_disables_animations_for_macros_and_scrolling() {
         after_first_y,
         "macro-list notch wheel must not keep gliding across frames on Windows"
     );
+}
 
-    // Wheel scroll in app-list (non-virtualized scrollable column).
-    window.click_still("Ứng dụng");
+#[test]
+fn windows_scrolls_the_app_list_at_once() {
+    let mut window = Window::open_for(Tab::Apps, Platform::Windows);
+    window.fill_lists();
     let (ax, ay) = window.0.find("app-list").expect("app-list");
     let app_before_y = window.0.find("app02.exe").expect("app02.exe").1;
     window.0.pointer_move(ax, ay);

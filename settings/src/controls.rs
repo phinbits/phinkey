@@ -52,11 +52,8 @@ pub fn segments(
 
 /// Adds hover and press colours, applying the kit's press motion when set.
 pub fn pressable(el: El, look: &Look) -> El {
-    let el = el.hover(look.kit.c.hover).press(look.kit.c.pressed);
-    match look.kit.motion.press {
-        Some((down, up)) => el.press_motion(down, up),
-        None => el,
-    }
+    look.kit
+        .apply_press_motion(el.hover(look.kit.c.hover).press(look.kit.c.pressed))
 }
 
 /// Shows its value and opens the system's own menu to pick another.
